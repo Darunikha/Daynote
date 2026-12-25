@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import PageView from './PageView';
 
 /** Reads a finished scrapbook one page at a time. */
-export default function Reader({ scrapbook }) {
-  const [index, setIndex] = useState(0);
+export default function Reader({ scrapbook, index, setIndex }) {
   const pages = scrapbook.pages;
   const page = pages[Math.min(index, pages.length - 1)];
   const go = (i) => setIndex(Math.min(pages.length - 1, Math.max(0, i)));

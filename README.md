@@ -38,6 +38,8 @@ can ever read, edit or delete another user's entries.
   tape, torn paper, shapes, calendars and freehand drawing anywhere; move, resize, rotate, layer and
   multi-select them; undo, redo and zoom. Start from a layout (collage, daily, photo diary, monthly
   spread, mood board, reading journal) or a blank page.
+- **Download pages** — save the page you're reading as an image, or the whole entry as a PDF to print
+  or share.
 - **Stickers** — the full sticker collection on one page; pick a few to start a page with them.
 - **Journal CRUD** — write, read, edit and delete entries with a title, content, mood, tags, a date,
   an optional photo, and a favourite flag. Drafts are supported.

@@ -55,6 +55,18 @@ export const useWidth = () => {
   return [ref, width];
 };
 
+/** Everything on a page, at its full 1200 x 720 size. */
+export const PageSheet = ({ page, mode = 'view', interactive = false }) => (
+  <>
+    <PageBackground value={page.background} />
+    {page.elements.map((el) => (
+      <div key={el.id} className="absolute" style={{ ...boxStyle(el), pointerEvents: interactive && el.type === 'text' ? 'auto' : 'none' }}>
+        <ElementContent el={el} mode={mode} />
+      </div>
+    ))}
+  </>
+);
+
 /**
  * A finished page, scaled to the width it is given. `interactive` keeps the
  * text selectable for the reading view; thumbnails are hidden from assistive
@@ -70,12 +82,7 @@ function PageView({ page, mode = 'view', interactive = false, className = '' }) 
       style={{ aspectRatio: `${PAGE_W} / ${PAGE_H}` }}
     >
       <div className="absolute left-0 top-0" style={{ width: PAGE_W, height: PAGE_H, transformOrigin: '0 0', transform: `scale(${width / PAGE_W})`, visibility: width ? 'visible' : 'hidden' }}>
-        <PageBackground value={page.background} />
-        {page.elements.map((el) => (
-          <div key={el.id} className="absolute" style={{ ...boxStyle(el), pointerEvents: interactive && el.type === 'text' ? 'auto' : 'none' }}>
-            <ElementContent el={el} mode={mode} />
-          </div>
-        ))}
+        <PageSheet page={page} mode={mode} interactive={interactive} />
       </div>
     </div>
   );

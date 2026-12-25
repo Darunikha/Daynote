@@ -18,6 +18,7 @@ import StickyNotesLayer from '../components/StickyNotesLayer';
 import { getFont } from '../utils/entryStyle';
 import { DividerCharm } from '../components/Charms';
 import Reader from '../scrapbook/Reader';
+import DownloadMenu from '../scrapbook/DownloadMenu';
 
 export default function JournalView() {
   const { id } = useParams();
@@ -25,6 +26,7 @@ export default function JournalView() {
   const toast = useToast();
 
   const [entry, setEntry] = useState(null);
+  const [pageIndex, setPageIndex] = useState(0);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -50,6 +52,7 @@ export default function JournalView() {
   };
 
   useEffect(() => {
+    setPageIndex(0);
     fetchEntry();
   }, [id]);
 
@@ -287,6 +290,8 @@ export default function JournalView() {
             />
           </button>
 
+          {isScrapbook && <DownloadMenu scrapbook={entry.scrapbook} index={pageIndex} title={entry.title} />}
+
           {!isLockedView && !isCapsuleLocked && (
             <Link to={`/journal/${id}/edit`} className="btn btn-ghost !px-4 !py-2 text-sm">
               <Pencil size={14} aria-hidden="true" />
@@ -316,7 +321,7 @@ export default function JournalView() {
               {entry.isTimeCapsule && <span className="inline-flex items-center gap-1"><Hourglass size={12} aria-hidden="true" /> Opened time capsule</span>}
             </p>
           </header>
-          <Reader key={entry._id} scrapbook={entry.scrapbook} />
+          <Reader scrapbook={entry.scrapbook} index={pageIndex} setIndex={setPageIndex} />
           {voiceNote}
           {tagList}
         </>
