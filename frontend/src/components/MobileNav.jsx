@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, BookOpen, PenLine, HeartPulse, Menu } from 'lucide-react';
+import { Home, BookOpen, PenLine, Smile, Menu } from 'lucide-react';
 
 /**
  * Mobile navigation: a compact bottom bar with the most-used destinations plus
@@ -13,8 +13,8 @@ import { Home, BookOpen, PenLine, HeartPulse, Menu } from 'lucide-react';
 const ITEMS = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/journal', label: 'Journal', icon: BookOpen },
-  { to: '/journal/new', label: 'Write', icon: PenLine, primary: true },
-  { to: '/mood', label: 'Mood', icon: HeartPulse },
+  { to: '/journal/new', label: 'New page', icon: PenLine, primary: true },
+  { to: '/mood', label: 'Mood', icon: Smile },
 ];
 
 export default function MobileNav({ onOpenMenu }) {

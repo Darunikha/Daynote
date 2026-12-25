@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, ImagePlus, Star, X, Plus, Save, Lock, KeyRound, Hourglass, Mic, Ban, SlidersHorizontal, CalendarDays } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Star, X, Plus, Save, Lock, KeyRound, Hourglass, Mic, Ban, SlidersHorizontal, CalendarDays, Scissors } from 'lucide-react';
 import PaperStylePicker from '../components/PaperStylePicker';
 import DecorationPicker from '../components/DecorationPicker';
 import PopoverPanel from '../components/PopoverPanel';
@@ -78,8 +78,12 @@ const clearBackup = (key) => {
   }
 };
 
-/** Create and edit share this page: an /:id param switches it to edit mode. */
-export default function JournalEditor() {
+/**
+ * The simple, words-first editor. Create and edit share it: an /:id param
+ * switches it to edit mode, in which case EntryEditor has already fetched (and
+ * if need be unlocked) the entry and passes it in.
+ */
+export default function JournalEditor({ initialEntry }) {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const [params] = useSearchParams();
@@ -160,8 +164,7 @@ export default function JournalEditor() {
     if (!isEdit) return;
     let active = true;
 
-    journalService
-      .get(id)
+    (initialEntry ? Promise.resolve({ data: { entry: initialEntry } }) : journalService.get(id))
       .then((res) => {
         if (!active) return;
         const e = res.data.entry;
@@ -196,7 +199,7 @@ export default function JournalEditor() {
     return () => {
       active = false;
     };
-  }, [id, isEdit]);
+  }, [id, isEdit, initialEntry]);
 
   const update = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -450,6 +453,18 @@ export default function JournalEditor() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {isEdit && (
+            <Link
+              to={`/journal/${id}/edit?scrapbook=1`}
+              onClick={(e) => {
+                if (dirtyRef.current && !window.confirm('Your unsaved changes here won\u2019t be carried over. Continue?')) e.preventDefault();
+              }}
+              className="btn btn-ghost !px-4 !py-2"
+            >
+              <Scissors size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Turn into a scrapbook page</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => update({ isFavorite: !form.isFavorite })}

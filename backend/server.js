@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 
 const connectDB = require('./config/db');
 const { isCloudinaryConfigured } = require('./config/cloudinary');
+const { serveFile } = require('./controllers/uploadController');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { ok } = require('./utils/response');
 
@@ -53,15 +54,29 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '6mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // --- Routes ----------------------------------------------------------------
 app.get('/api/health', (req, res) =>
   ok(res, {
     message: 'Daynote API is running',
-    data: { uptime: process.uptime(), imageUpload: isCloudinaryConfigured },
+    data: { uptime: process.uptime(), imageUpload: true },
   })
+);
+
+// Photos sit outside the main API limit: one page of a scrapbook can show a
+// dozen of them, and browsers cache each one after the first request.
+app.get(
+  '/api/upload/files/:name',
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 3000,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: limitMessage('Too many requests, please slow down and try again shortly.'),
+  }),
+  serveFile
 );
 
 app.use('/api', apiLimiter);
@@ -89,7 +104,7 @@ const start = async () => {
     app.listen(PORT, () => {
       console.log(`Daynote API listening on http://localhost:${PORT}`);
       if (!isCloudinaryConfigured) {
-        console.log('Cloudinary is not configured - image uploads are disabled (everything else works).');
+        console.log('Cloudinary is not configured - photos will be stored in MongoDB.');
       }
     });
   } catch (err) {

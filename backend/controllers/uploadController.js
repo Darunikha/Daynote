@@ -1,25 +1,52 @@
 const { isCloudinaryConfigured, uploadBuffer } = require('../config/cloudinary');
+const { sniffImageType, saveFile, findFile, openFile } = require('../config/fileStore');
 const { ok, fail, asyncHandler } = require('../utils/response');
 
-// GET /api/upload/status -> lets the UI hide the uploader when it is not available
+// GET /api/upload/status -> photos always work: Cloudinary when it is set up, the database otherwise
 const uploadStatus = (req, res) =>
   ok(res, {
-    message: isCloudinaryConfigured ? 'Image upload is available' : 'Image upload is not configured',
-    data: { enabled: isCloudinaryConfigured },
+    message: 'Image upload is available',
+    data: { enabled: true, storage: isCloudinaryConfigured ? 'cloudinary' : 'database' },
   });
 
 // POST /api/upload
 const uploadImage = asyncHandler(async (req, res) => {
-  if (!isCloudinaryConfigured) {
-    return fail(res, 'Image upload is not set up on this server yet', 503);
-  }
   if (!req.file) return fail(res, 'Please choose an image to upload', 400);
 
-  const result = await uploadBuffer(req.file.buffer, `daynote/${req.user._id}`, 'image');
+  if (isCloudinaryConfigured) {
+    const result = await uploadBuffer(req.file.buffer, `daynote/${req.user._id}`, 'image');
+    return ok(res, {
+      message: 'Image uploaded successfully',
+      data: { imageUrl: result.secure_url, publicId: result.public_id },
+    });
+  }
+
+  const contentType = sniffImageType(req.file.buffer);
+  if (!contentType) return fail(res, 'Please choose a JPG, PNG, WebP, GIF or AVIF image', 400);
+
+  const name = await saveFile(req.file.buffer, contentType, req.user._id);
   return ok(res, {
     message: 'Image uploaded successfully',
-    data: { imageUrl: result.secure_url, publicId: result.public_id },
+    data: { imageUrl: `/api/upload/files/${name}`, publicId: name },
   });
+});
+
+// GET /api/upload/files/:name
+const serveFile = asyncHandler(async (req, res) => {
+  const file = /^[a-f0-9]{32,64}$/.test(req.params.name) ? await findFile(req.params.name) : null;
+  if (!file) return fail(res, 'We could not find that image', 404);
+
+  res.set({
+    'Content-Type': file.metadata?.contentType || 'application/octet-stream',
+    'Content-Length': String(file.length),
+    // A name is never reused, so browsers can keep the file for good.
+    'Cache-Control': 'private, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'",
+  });
+  return openFile(file)
+    .on('error', () => res.destroy())
+    .pipe(res);
 });
 
 // POST /api/upload/audio
@@ -36,4 +63,4 @@ const uploadAudioFile = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { uploadImage, uploadAudioFile, uploadStatus };
+module.exports = { uploadImage, uploadAudioFile, uploadStatus, serveFile };

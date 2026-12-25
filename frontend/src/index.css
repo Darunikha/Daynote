@@ -20,6 +20,8 @@
     --olive: 138 154 123;
     --brandy: 139 70 54;
     --ring: 232 180 184;
+    --sidebar: 247 229 230; /* Flamingo, at its palest */
+    --accent-ink: 204 122 128; /* Flamingo, deep enough to draw with */
   }
 
   .dark {
@@ -35,6 +37,8 @@
     --olive: 154 168 140;
     --brandy: 201 143 124;
     --ring: 213 166 166;
+    --sidebar: 41 38 38;
+    --accent-ink: 213 166 166;
   }
 
   * {
@@ -492,4 +496,87 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ── Scrapbook pages and editor ─────────────────────────────────────── */
+/* A page is a physical sheet, so it keeps its paper colour in dark mode and
+   is only dimmed a little, the way paper looks in a dim room. */
+.sb-sheet { isolation: isolate; }
+.dark .sb-sheet { filter: brightness(0.88); }
+
+.sb-item:focus-visible { outline: 3px solid rgb(204 122 128 / 0.8); border-radius: 0; }
+/* Freehand strokes are picked up by the line itself, not the box around it. */
+.sb-drawing path { pointer-events: stroke; }
+.sb-drawing-mode .sb-drawing path { pointer-events: none; }
+.sb-erasing .sb-drawing path { pointer-events: stroke; }
+
+.sb-grip {
+  background-color: #fffdfb;
+  border-style: solid;
+  border-color: #cc7a80;
+  color: #6b4b5a;
+  touch-action: none;
+}
+/* A bigger target than the dot itself, for fingers. */
+.sb-grip::after { content: ''; position: absolute; inset: -60%; }
+
+.sb-text-input { outline: none; font: inherit; text-align: inherit; }
+.sb-text-input:focus-visible { outline: none; }
+.sb-text-input::placeholder { color: inherit; opacity: 0.4; }
+
+/* The desk the page lies on. */
+.sb-desk { background-color: rgb(var(--bg)); }
+
+.sb-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.4rem;
+  padding: 0 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: rgb(var(--heading));
+  transition: background-color 0.15s ease;
+}
+.sb-tool:hover:not(:disabled) { background-color: rgb(var(--accent) / 0.2); }
+.sb-tool:disabled { opacity: 0.35; cursor: not-allowed; }
+.sb-tool[aria-pressed='true'],
+.sb-tool[aria-expanded='true'] { background-color: rgb(var(--accent) / 0.38); }
+
+.sb-pick {
+  border-radius: 0.6rem;
+  padding: 0.4rem;
+  color: rgb(var(--text));
+  transition: background-color 0.15s ease;
+}
+.sb-pick:hover { background-color: rgb(var(--accent) / 0.2); }
+.sb-pick[aria-pressed='true'] { background-color: rgb(var(--accent) / 0.4); }
+
+.sb-swatch {
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(62 48 44 / 0.14);
+  transition: transform 0.15s ease;
+}
+.dark .sb-swatch { box-shadow: inset 0 0 0 1px rgb(244 238 238 / 0.32); }
+.sb-swatch:hover { transform: scale(1.14); }
+.sb-swatch[aria-pressed='true'],
+.dark .sb-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--heading)); }
+
+.btn-plum { background-color: #6b4b5a; color: #fff9f7; }
+.btn-plum:hover:not(:disabled) { background-color: #523946; }
+.dark .btn-plum { background-color: rgb(var(--accent)); color: #2a1f1f; }
+.dark .btn-plum:hover:not(:disabled) { filter: brightness(0.94); }
+
+.sb-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1.4rem;
+  margin: 0 0.3rem;
+  background-color: rgb(var(--border));
 }

@@ -1,12 +1,14 @@
 import { PinCharm, WashiTapeCharm } from './Charms';
+import { mediaUrl } from '../services/uploadService';
 
 /**
  * Wraps a journal photo in the chosen scrapbook presentation. Reuses the
  * same pin/tape illustrations as the entry-decoration charms so a "pinned"
  * or "taped" photo feels like part of the same physical page.
  */
-export default function PhotoFrame({ src, alt = '', style = 'plain', className = '', imgClassName = '' }) {
-  if (!src) return null;
+export default function PhotoFrame({ src: storedSrc, alt = '', style = 'plain', className = '', imgClassName = '' }) {
+  if (!storedSrc) return null;
+  const src = mediaUrl(storedSrc);
 
   if (style === 'polaroid') {
     return (

@@ -17,6 +17,14 @@ const {
   MAX_STICKY_NOTES,
 } = require('../models/Journal');
 const { ok, fail, asyncHandler } = require('../utils/response');
+const {
+  cleanScrapbook,
+  scrapbookProblem,
+  scrapbookText,
+  scrapbookFiles,
+  scrapbookCover,
+} = require('../utils/scrapbook');
+const { deleteFiles } = require('../config/fileStore');
 
 /** Every query is locked to the signed-in user, so entries can never leak across accounts. */
 const scoped = (req, extra = {}) => ({ userId: req.user._id, ...extra });
@@ -110,6 +118,8 @@ const getJournals = asyncHandler(async (req, res) => {
         audioUrl: '',
         audioTranscript: '',
         stickyNotes: [],
+        scrapbook: undefined,
+        hasScrapbook: Boolean(entry.scrapbook),
         isCapsuleLocked,
       };
     }
@@ -126,10 +136,12 @@ const getJournals = asyncHandler(async (req, res) => {
         audioUrl: '',
         audioTranscript: '',
         stickyNotes: [],
+        scrapbook: undefined,
+        hasScrapbook: Boolean(entry.scrapbook),
         isCapsuleLocked: true,
       };
     }
-    return { ...entry, isCapsuleLocked: false };
+    return { ...entry, scrapbook: scrapbookCover(entry.scrapbook), isCapsuleLocked: false };
   });
 
   return ok(res, {
@@ -243,6 +255,8 @@ const getJournal = asyncHandler(async (req, res) => {
       masked.audioUrl = '';
       masked.audioTranscript = '';
       masked.stickyNotes = [];
+      masked.hasScrapbook = Boolean(masked.scrapbook);
+      delete masked.scrapbook;
       masked.isLocked = true;
       masked.isCapsuleLocked = isCapsuleLocked;
       return ok(res, { message: 'Journal entry is locked', data: { entry: masked, isUnlocked: false } });
@@ -264,6 +278,8 @@ const getJournal = asyncHandler(async (req, res) => {
     obj.audioUrl = '';
     obj.audioTranscript = '';
     obj.stickyNotes = [];
+    obj.hasScrapbook = Boolean(obj.scrapbook);
+    delete obj.scrapbook;
   }
 
   return ok(res, { message: 'Journal entry fetched successfully', data: { entry: obj, isUnlocked: !entry.isLocked } });
@@ -273,6 +289,12 @@ const pickBody = (body) => {
   const out = {};
   if (body.title !== undefined) out.title = String(body.title).trim() || 'Untitled entry';
   if (body.content !== undefined) out.content = body.content;
+  if (body.scrapbook) {
+    out.scrapbook = cleanScrapbook(body.scrapbook);
+    // The words on the page are the entry's content, so search, previews and
+    // reading time all keep working. The fallback covers photo-only pages.
+    if (out.scrapbook) out.content = scrapbookText(out.scrapbook) || 'A scrapbook page';
+  }
   if (body.mood !== undefined) out.mood = body.mood;
   if (body.paperStyle !== undefined) out.paperStyle = body.paperStyle;
   if (body.decorationPlacements !== undefined) {
@@ -367,6 +389,8 @@ const invalidCustomization = (payload) => {
 
 // POST /api/journals
 const createJournal = asyncHandler(async (req, res) => {
+  const scrapbookError = req.body.scrapbook ? scrapbookProblem(req.body.scrapbook) : null;
+  if (scrapbookError) return fail(res, scrapbookError, 400);
   const payload = pickBody(req.body);
 
   if (!payload.content || !String(payload.content).trim()) {
@@ -402,6 +426,8 @@ const createJournal = asyncHandler(async (req, res) => {
 
 // PUT /api/journals/:id
 const updateJournal = asyncHandler(async (req, res) => {
+  const scrapbookError = req.body.scrapbook ? scrapbookProblem(req.body.scrapbook) : null;
+  if (scrapbookError) return fail(res, scrapbookError, 400);
   const payload = pickBody(req.body);
 
   if (payload.content !== undefined && !String(payload.content).trim()) {
@@ -440,6 +466,24 @@ const updateJournal = asyncHandler(async (req, res) => {
 const deleteJournal = asyncHandler(async (req, res) => {
   const entry = await Journal.findOneAndDelete(scoped(req, { _id: req.params.id }));
   if (!entry) return fail(res, 'We could not find that entry', 404);
+
+  // Photos go with the entry, unless another entry still uses them. A failed
+  // cleanup leaves a stray file behind; it must not fail the delete itself.
+  try {
+    const names = scrapbookFiles(entry);
+    const unused = [];
+    for (const name of names) {
+      const url = `/api/upload/files/${name}`;
+      const inUse = await Journal.exists(
+        scoped(req, { $or: [{ imageUrl: url }, { 'scrapbook.pages.elements.src': url }] })
+      );
+      if (!inUse) unused.push(name);
+    }
+    if (unused.length) await deleteFiles(req.user._id, unused);
+  } catch (err) {
+    console.error('[uploads] could not clean up photos:', err.message);
+  }
+
   return ok(res, { message: 'Journal entry deleted successfully', data: { id: entry._id } });
 });
 
@@ -494,7 +538,8 @@ const unlockJournal = asyncHandler(async (req, res) => {
 
   const isValid = await entry.matchLockPassword(password);
   if (!isValid) {
-    return fail(res, 'Incorrect password. Access denied.', 401);
+    // 403, not 401: the person is signed in, and the app signs out on a 401.
+    return fail(res, 'Incorrect password. Access denied.', 403);
   }
 
   const obj = entry.toObject();
@@ -514,7 +559,7 @@ const removeJournalLock = asyncHandler(async (req, res) => {
     }
     const isValid = await entry.matchLockPassword(password);
     if (!isValid) {
-      return fail(res, 'Incorrect password', 401);
+      return fail(res, 'Incorrect password', 403);
     }
   }
 
@@ -609,6 +654,8 @@ const getOnThisDay = asyncHandler(async (req, res) => {
         audioUrl: '',
         audioTranscript: '',
         stickyNotes: [],
+        scrapbook: undefined,
+        hasScrapbook: Boolean(entry.scrapbook),
         timeAgo,
         isCapsuleLocked,
       };
@@ -627,12 +674,14 @@ const getOnThisDay = asyncHandler(async (req, res) => {
         audioUrl: '',
         audioTranscript: '',
         stickyNotes: [],
+        scrapbook: undefined,
+        hasScrapbook: Boolean(entry.scrapbook),
         timeAgo,
         isCapsuleLocked: true,
       };
     }
 
-    return { ...entry, timeAgo, isCapsuleLocked: false };
+    return { ...entry, scrapbook: scrapbookCover(entry.scrapbook), timeAgo, isCapsuleLocked: false };
   });
 
   return ok(res, {

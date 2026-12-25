@@ -3,6 +3,7 @@ const Journal = require('../models/Journal');
 const { PAPER_STYLES, PAGE_BORDERS } = require('../models/Journal');
 const { ok, fail, asyncHandler } = require('../utils/response');
 const { shape } = require('./authController');
+const { deleteFiles } = require('../config/fileStore');
 
 // PUT /api/users/profile
 const updateProfile = asyncHandler(async (req, res) => {
@@ -50,7 +51,7 @@ const updatePassword = asyncHandler(async (req, res) => {
 
   const user = await User.findById(req.user._id).select('+password');
   if (!(await user.matchPassword(currentPassword))) {
-    return fail(res, 'Your current password is not correct', 401);
+    return fail(res, 'Your current password is not correct', 403);
   }
 
   user.password = newPassword;
@@ -61,6 +62,7 @@ const updatePassword = asyncHandler(async (req, res) => {
 // DELETE /api/users/me -> removes the account and every entry that belongs to it
 const deleteAccount = asyncHandler(async (req, res) => {
   await Journal.deleteMany({ userId: req.user._id });
+  await deleteFiles(req.user._id);
   await User.findByIdAndDelete(req.user._id);
   return ok(res, { message: 'Your account and entries have been deleted' });
 });

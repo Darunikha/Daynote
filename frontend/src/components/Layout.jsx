@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { X, Moon, Sun } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
 import Logo from './Logo';
+import PageLoader from './Loading';
 import { useTheme } from '../context/ThemeContext';
 
 /**
@@ -13,13 +14,15 @@ import { useTheme } from '../context/ThemeContext';
 export default function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { isDark, toggleTheme } = useTheme();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // The page editor is a full-height workspace; everything else is a scrolling page.
+  const isEditor = pathname === '/journal/new' || /^\/journal\/[^/]+\/edit$/.test(pathname);
 
   // Close the drawer and scroll to the top whenever the route changes.
   useEffect(() => {
     setDrawerOpen(false);
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? 'hidden' : '';
@@ -40,10 +43,9 @@ export default function Layout() {
 
       {/* Desktop sidebar */}
       <aside
-        className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r lg:block"
-        style={{ backgroundColor: 'rgb(var(--surface))', borderColor: 'rgb(var(--border))' }}
+        className={`fixed inset-y-0 left-0 z-30 hidden lg:block ${isEditor ? 'w-[76px] xl:w-[216px]' : 'w-[216px]'}`}
       >
-        <Sidebar />
+        <Sidebar rail={isEditor} />
       </aside>
 
       {/* Mobile drawer */}
@@ -78,7 +80,7 @@ export default function Layout() {
 
       {/* Mobile top bar */}
       <header
-        className="sticky top-0 z-30 flex items-center justify-between border-b px-4 py-3 lg:hidden"
+        className={`sticky top-0 z-30 items-center justify-between border-b px-4 py-2.5 lg:hidden ${isEditor ? 'hidden' : 'flex'}`}
         style={{
           backgroundColor: 'rgb(var(--surface) / 0.92)',
           backdropFilter: 'blur(8px)',
@@ -99,13 +101,21 @@ export default function Layout() {
       {/* On desktop the theme toggle lives in the sidebar footer, so it can
           never overlap page content such as the editor's Save button. */}
 
-      <main id="main" className="pb-28 lg:pb-10 lg:pl-64">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-          <Outlet />
-        </div>
-      </main>
+      {isEditor ? (
+        <main id="main" className="h-[100dvh] overflow-y-auto lg:pl-[76px] xl:pl-[216px]">
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      ) : (
+        <main id="main" className="pb-28 lg:pb-10 lg:pl-[216px]">
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+            <Outlet />
+          </div>
+        </main>
+      )}
 
-      <MobileNav onOpenMenu={() => setDrawerOpen(true)} />
+      {!isEditor && <MobileNav onOpenMenu={() => setDrawerOpen(true)} />}
     </div>
   );
 }

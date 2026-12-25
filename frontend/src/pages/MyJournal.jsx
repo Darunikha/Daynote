@@ -23,9 +23,9 @@ const SORT_OPTIONS = [
 const TABS = [
   { key: 'all', label: 'All' },
   { key: 'favorites', label: 'Favourites' },
-  { key: 'capsules', label: '⏳ Time Capsules' },
-  { key: 'voice', label: '🎙️ Voice Notes' },
-  { key: 'notes', label: 'Notes' },
+  { key: 'capsules', label: 'Time capsules' },
+  { key: 'voice', label: 'Voice notes' },
+  { key: 'notes', label: 'Finished' },
   { key: 'drafts', label: 'Drafts' },
 ];
 
@@ -125,9 +125,9 @@ export default function MyJournal() {
             {pagination.total} {pagination.total === 1 ? 'entry' : 'entries'} kept safe.
           </p>
         </div>
-        <Link to="/journal/new" className="btn btn-primary">
+        <Link to="/journal/new" className="btn btn-plum">
           <PenLine size={16} aria-hidden="true" />
-          New Entry
+          New page
         </Link>
       </header>
 
@@ -238,15 +238,15 @@ export default function MyJournal() {
           />
         ) : (
           <EmptyState
-            title="You haven't written anything yet."
-            description="Start capturing your thoughts today."
-            actionLabel="Write your first entry"
+            title="Your journal is empty."
+            description="Start with a layout, a blank page, or just a few words."
+            actionLabel="Make your first page"
             actionTo="/journal/new"
           />
         )
       ) : (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
             {entries.map((entry) => (
               <JournalCard
                 key={entry._id}

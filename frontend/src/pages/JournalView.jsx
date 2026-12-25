@@ -17,6 +17,7 @@ import PhotoFrame from '../components/PhotoFrame';
 import StickyNotesLayer from '../components/StickyNotesLayer';
 import { getFont } from '../utils/entryStyle';
 import { DividerCharm } from '../components/Charms';
+import Reader from '../scrapbook/Reader';
 
 export default function JournalView() {
   const { id } = useParams();
@@ -133,6 +134,8 @@ export default function JournalView() {
   const isLockedView = entry.isLocked && !isUnlocked;
   const isCapsuleLocked = Boolean(entry.isCapsuleLocked);
 
+  const isScrapbook = Boolean(entry.scrapbook) && !isLockedView && !isCapsuleLocked;
+
   const layout = entry.layout || 'classic';
   const isMinimal = layout === 'minimal';
   const isPhotoFocused = layout === 'photo-focused' && Boolean(entry.imageUrl);
@@ -177,13 +180,55 @@ export default function JournalView() {
       </div>
     ) : null;
 
+  const voiceNote = entry.audioUrl && (
+              <div className="my-8 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/70 p-5 space-y-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-amber-600 text-white flex items-center justify-center shadow">
+                    <Volume2 size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-sm text-stone-900 dark:text-stone-100">Attached Voice Note</h3>
+                    <p className="text-xs text-stone-500">Audio playback</p>
+                  </div>
+                </div>
+
+                <audio controls src={entry.audioUrl} className="w-full rounded-lg" />
+
+                {entry.audioTranscript && (
+                  <div className="mt-3 bg-white dark:bg-stone-800 p-4 rounded-lg border border-stone-200 dark:border-stone-700">
+                    <h4 className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
+                      <Sparkles size={14} /> Speech-to-Text Transcript
+                    </h4>
+                    <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-300 whitespace-pre-wrap leading-relaxed italic">
+                      "{entry.audioTranscript}"
+                    </p>
+                  </div>
+                )}
+              </div>
+            );
+
+  const tagList = entry.tags?.length > 0 && (
+              <ul className="mt-10 flex flex-wrap gap-2 border-t pt-6">
+                {entry.tags.map((tag) => (
+                  <li key={tag}>
+                    <Link
+                      to={`/journal?tag=${encodeURIComponent(tag)}`}
+                      className="chip transition-colors hover:text-[rgb(var(--heading))]"
+                    >
+                      #{tag}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            );
+
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className={`mx-auto space-y-5 ${isScrapbook ? 'max-w-5xl' : 'max-w-3xl'}`}>
       {/* Actions bar */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate('/journal')}
           className="muted inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm transition-colors hover:text-[rgb(var(--heading))]"
         >
           <ArrowLeft size={15} aria-hidden="true" />
@@ -260,7 +305,23 @@ export default function JournalView() {
         </div>
       </div>
 
-      {/* The entry itself, styled as a real sheet of paper (see JournalPageFrame). */}
+      {isScrapbook ? (
+        <>
+          <header>
+            <h1 className="break-words text-3xl sm:text-4xl">{entry.title}</h1>
+            <p className="muted mt-1.5 flex flex-wrap items-center gap-x-3 text-sm">
+              <time dateTime={new Date(entry.date).toISOString()}>{formatLongDate(entry.date)}</time>
+              {entry.isDraft && <span style={{ color: 'rgb(var(--olive))' }}>Draft</span>}
+              {entry.isLocked && <span className="inline-flex items-center gap-1"><Lock size={12} aria-hidden="true" /> Password protected</span>}
+              {entry.isTimeCapsule && <span className="inline-flex items-center gap-1"><Hourglass size={12} aria-hidden="true" /> Opened time capsule</span>}
+            </p>
+          </header>
+          <Reader key={entry._id} scrapbook={entry.scrapbook} />
+          {voiceNote}
+          {tagList}
+        </>
+      ) : (
+        /* The entry itself, styled as a real sheet of paper (see JournalPageFrame). */
       <JournalPageFrame
         className={`overflow-hidden ${isMinimal ? 'p-6 sm:p-8' : 'p-6 sm:p-10'}`}
         style={{
@@ -405,53 +466,14 @@ export default function JournalView() {
               </>
             )}
 
-            {/* Voice Note & Transcript Audio Player */}
-            {entry.audioUrl && (
-              <div className="my-8 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/70 p-5 space-y-4 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-amber-600 text-white flex items-center justify-center shadow">
-                    <Volume2 size={20} />
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-sm text-stone-900 dark:text-stone-100">Attached Voice Note</h3>
-                    <p className="text-xs text-stone-500">Audio playback</p>
-                  </div>
-                </div>
-
-                <audio controls src={entry.audioUrl} className="w-full rounded-lg" />
-
-                {entry.audioTranscript && (
-                  <div className="mt-3 bg-white dark:bg-stone-800 p-4 rounded-lg border border-stone-200 dark:border-stone-700">
-                    <h4 className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
-                      <Sparkles size={14} /> Speech-to-Text Transcript
-                    </h4>
-                    <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-300 whitespace-pre-wrap leading-relaxed italic">
-                      "{entry.audioTranscript}"
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {entry.tags?.length > 0 && (
-              <ul className="mt-10 flex flex-wrap gap-2 border-t pt-6">
-                {entry.tags.map((tag) => (
-                  <li key={tag}>
-                    <Link
-                      to={`/journal?tag=${encodeURIComponent(tag)}`}
-                      className="chip transition-colors hover:text-[rgb(var(--heading))]"
-                    >
-                      #{tag}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {voiceNote}
+            {tagList}
           </>
         )}
 
         <StickyNotesLayer notes={entry.stickyNotes} editable={false} />
       </JournalPageFrame>
+      )}
 
       <PasswordModal
         open={modalOpen}

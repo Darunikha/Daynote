@@ -19,28 +19,20 @@ export function PageLoader({ label = 'Loading your journal…' }) {
   );
 }
 
-/** Skeleton placeholder shaped like a journal card. */
-export function JournalCardSkeleton({ large = false }) {
+/** Skeleton placeholder shaped like a journal page and its caption. */
+export function JournalCardSkeleton() {
   return (
-    <div className={`card p-5 ${large ? 'sm:p-7' : ''}`} aria-hidden="true">
-      <div className="skeleton mb-3 h-3 w-24" />
-      <div className={`skeleton mb-4 ${large ? 'h-7 w-3/5' : 'h-5 w-2/3'}`} />
-      <div className="space-y-2">
-        <div className="skeleton h-3 w-full" />
-        <div className="skeleton h-3 w-11/12" />
-        {large && <div className="skeleton h-3 w-4/5" />}
-      </div>
-      <div className="mt-5 flex gap-2">
-        <div className="skeleton h-6 w-20 rounded-full" />
-        <div className="skeleton h-6 w-16 rounded-full" />
-      </div>
+    <div aria-hidden="true">
+      <div className="skeleton aspect-[5/3] w-full !rounded-none" />
+      <div className="skeleton mt-3 h-4 w-2/3" />
+      <div className="skeleton mt-2 h-3 w-24" />
     </div>
   );
 }
 
 export function SkeletonGrid({ count = 6 }) {
   return (
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: count }, (_, i) => (
         <JournalCardSkeleton key={i} />
       ))}

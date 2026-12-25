@@ -14,7 +14,7 @@ const WIDTH = 172;
 const HEIGHT = 152;
 
 /** The bit of illustrated stationery that makes each design read as physical, not a plain card. */
-function DesignAccent({ design }) {
+export function DesignAccent({ design }) {
   if (design === 'scallop-floral') {
     return (
       <>

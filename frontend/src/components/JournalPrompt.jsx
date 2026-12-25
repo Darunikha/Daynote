@@ -6,9 +6,10 @@ import { PROMPT_CATEGORIES, getRandomPrompt } from '../utils/prompts';
  * A gentle, optional writing prompt shown above the entry textarea when
  * starting a new entry. Purely a suggestion to look at while writing — it
  * never reads from or writes to the entry's content, and nothing here is
- * saved with the entry.
+ * saved with the entry. The scrapbook editor passes `onUse`, which adds a
+ * button for putting the prompt on the page as a heading.
  */
-export default function JournalPrompt() {
+export default function JournalPrompt({ onUse }) {
   const [visible, setVisible] = useState(true);
   const [category, setCategory] = useState(null);
   const [prompt, setPrompt] = useState(() => getRandomPrompt(null));
@@ -101,6 +102,16 @@ export default function JournalPrompt() {
           <RefreshCw size={12} aria-hidden="true" />
           Another prompt
         </button>
+        {onUse && (
+          <button
+            type="button"
+            onClick={() => onUse(prompt.text)}
+            className="text-xs font-medium transition-colors hover:text-[rgb(var(--heading))]"
+            style={{ color: 'rgb(var(--brandy))' }}
+          >
+            Put it on the page
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setVisible(false)}

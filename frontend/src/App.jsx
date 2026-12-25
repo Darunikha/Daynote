@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
@@ -14,7 +15,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import MyJournal from './pages/MyJournal';
-import JournalEditor from './pages/JournalEditor';
+import Stickers from './pages/Stickers';
 import JournalView from './pages/JournalView';
 import CalendarPage from './pages/CalendarPage';
 import MoodTracker from './pages/MoodTracker';
@@ -23,6 +24,9 @@ import Recap from './pages/Recap';
 import Memories from './pages/Memories';
 import Settings from './pages/Settings';
 import NotFound from './pages/NotFound';
+
+// The editor is the heaviest part of the app, so it loads when it's first opened.
+const EntryEditor = lazy(() => import('./pages/EntryEditor'));
 
 export default function App() {
   return (
@@ -82,9 +86,10 @@ export default function App() {
             >
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/journal" element={<MyJournal />} />
-              <Route path="/journal/new" element={<JournalEditor />} />
+              <Route path="/journal/new" element={<EntryEditor />} />
               <Route path="/journal/:id" element={<JournalView />} />
-              <Route path="/journal/:id/edit" element={<JournalEditor />} />
+              <Route path="/journal/:id/edit" element={<EntryEditor />} />
+              <Route path="/stickers" element={<Stickers />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/mood" element={<MoodTracker />} />
               <Route path="/log" element={<Log />} />

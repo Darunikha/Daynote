@@ -34,10 +34,16 @@ can ever read, edit or delete another user's entries.
 
 - **Real authentication** — register, log in, log out. Passwords are hashed with bcrypt and never
   returned by the API. Routes are protected with JWT on both the client and the server.
+- **Scrapbook pages** — each entry is a set of freeform pages. Place text, photos, stickers, washi
+  tape, torn paper, shapes, calendars and freehand drawing anywhere; move, resize, rotate, layer and
+  multi-select them; undo, redo and zoom. Start from a layout (collage, daily, photo diary, monthly
+  spread, mood board, reading journal) or a blank page.
+- **Stickers** — the full sticker collection on one page; pick a few to start a page with them.
 - **Journal CRUD** — write, read, edit and delete entries with a title, content, mood, tags, a date,
   an optional photo, and a favourite flag. Drafts are supported.
-- **Make each page yours** — paper styles, page borders, fonts, layouts, photo frames, heading
-  styles, dividers, plus movable and resizable decorations and sticky notes.
+- **Simple editor** — entries can still be written words-first, and turned into scrapbook pages later.
+  It has paper styles, page borders, fonts, layouts, photo frames, heading styles, dividers, plus
+  movable and resizable decorations and sticky notes.
 - **Voice notes** — record audio on an entry, with an optional transcript.
 - **Locks and time capsules** — protect an entry with its own password, or seal it until a date you
   choose.
@@ -60,8 +66,8 @@ can ever read, edit or delete another user's entries.
 - **Rate limiting** — the API is capped per IP, with a much stricter limit on login, register and
   password reset.
 - **Dark mode** — warm dark neutrals rather than an inverted light theme, remembered between visits.
-- **Optional image uploads** — if Cloudinary keys are present the editor offers a photo uploader; if
-  they are absent the app works exactly the same, minus that one feature.
+- **Photos** — stored in Cloudinary when its keys are present, and in MongoDB (GridFS) otherwise, so
+  uploads work without any extra setup.
 - **Careful states** — skeleton loaders, friendly empty states, toast notifications and confirmation
   dialogs throughout.
 
@@ -74,7 +80,7 @@ can ever read, edit or delete another user's entries.
 | Frontend  | React 18, Vite, JavaScript, Tailwind CSS, React Router, Axios, Lucide    |
 | Backend   | Node.js, Express, JWT, bcryptjs, dotenv, CORS, Multer, express-rate-limit, Nodemailer |
 | Database  | MongoDB with Mongoose (works locally or with MongoDB Atlas)              |
-| Images    | Cloudinary (entirely optional)                                          |
+| Images    | MongoDB GridFS, or Cloudinary (optional)                                |
 | Deploy    | Frontend on Vercel, backend on Render or Railway, database on Atlas      |
 
 ---
@@ -86,7 +92,7 @@ Daynote/
 ├── package.json           # convenience scripts to run both halves at once
 ├── backend/
 │   ├── server.js          # Express app: middleware, routes, error handling
-│   ├── config/            # db.js (Mongoose), cloudinary.js (optional uploads)
+│   ├── config/            # db.js (Mongoose), fileStore.js (photos), cloudinary.js (optional)
 │   ├── controllers/       # auth, journal, mood, sleep, cry, user, upload
 │   ├── middleware/        # auth (JWT), errorHandler, upload (Multer)
 │   ├── models/            # User, Journal, Mood, Sleep, Cry
@@ -101,6 +107,7 @@ Daynote/
         ├── components/    # Sidebar, JournalCard, MoodSelector, Toast, Calendar, …
         ├── pages/         # Landing, Login, Register, Dashboard, MyJournal, …
         ├── context/       # AuthContext, ThemeContext, ToastContext
+        ├── scrapbook/     # page editor: canvas, tools, stickers, templates, renderer
         ├── services/      # axios instance + api, auth, journal, user, upload
         ├── hooks/         # useDebounce, useJournals
         ├── utils/         # moods.js, format.js
@@ -150,9 +157,9 @@ The API starts on <http://localhost:5000> and the web app on <http://localhost:5
 | `JWT_EXPIRES_IN`        | no       | Token lifetime. Defaults to `7d`.                                  |
 | `CLIENT_URL`            | no       | Allowed CORS origin(s), comma separated. Defaults to the Vite port. |
 | `TRUST_PROXY`           | no       | Set to `1` behind a proxy (Render, Railway) so rate limiting sees real client IPs. |
-| `CLOUDINARY_CLOUD_NAME` | no       | Leave blank to run without image uploads.                          |
-| `CLOUDINARY_API_KEY`    | no       | Leave blank to run without image uploads.                          |
-| `CLOUDINARY_API_SECRET` | no       | Leave blank to run without image uploads.                          |
+| `CLOUDINARY_CLOUD_NAME` | no       | Leave blank to store photos in MongoDB.                          |
+| `CLOUDINARY_API_KEY`    | no       | Leave blank to store photos in MongoDB.                          |
+| `CLOUDINARY_API_SECRET` | no       | Leave blank to store photos in MongoDB.                          |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | no | Leave blank and forgot-password returns the reset link in the API response instead of emailing it. |
 
 A good `JWT_SECRET` can be generated with:
@@ -219,16 +226,17 @@ development only — use Option A (Atlas) for anything deployed.
 
 ## Cloudinary setup (optional)
 
-Image upload is **off by default and completely optional**. The app checks
-`GET /api/upload/status` and simply hides the uploader when it is not configured.
+Cloudinary is **completely optional**. Without it, photos are kept in the database (GridFS) and served
+from `/api/upload/files/<name>`. That is fine for personal use, but it counts towards your database's
+storage limit (512 MB on Atlas's free tier).
 
-To turn it on:
+To use Cloudinary instead:
 
 1. Create a free account at <https://cloudinary.com>.
 2. From the dashboard copy your **Cloud name**, **API Key** and **API Secret**.
 3. Put all three in `backend/.env` and restart the API.
 
-Uploads are limited to image files up to 5 MB and are stored per-user under `daynote/<userId>/`.
+Uploads are limited to image files up to 10 MB (the scrapbook editor shrinks photos first) and are stored per-user under `daynote/<userId>/`.
 
 ---
 
@@ -243,6 +251,7 @@ From the project root:
 | `npm run dev:frontend` | Runs only the web app (Vite dev server)             |
 | `npm run seed`         | Loads the demo account and sample entries           |
 | `npm run build`        | Builds the frontend into `frontend/dist`            |
+| `npm test`             | Runs the backend and frontend unit tests            |
 | `npm start`            | Runs the API in production mode                     |
 
 You can also run each half on its own:
@@ -369,7 +378,8 @@ Each of `/api/moods`, `/api/sleep` and `/api/cry` has the same core shape:
 
 | Method | Endpoint              | Description                                       |
 | ------ | --------------------- | ------------------------------------------------- |
-| GET    | `/api/upload/status`  | Whether image upload is configured                |
+| GET    | `/api/upload/status`  | Where images are stored                           |
+| GET    | `/api/upload/files/:name` | A photo stored in MongoDB (public, unguessable name) |
 | POST   | `/api/upload`         | Upload one image (multipart field name `image`)   |
 | POST   | `/api/upload/audio`   | Upload one audio clip (multipart field name `audio`) |
 
@@ -379,9 +389,14 @@ Each of `/api/moods`, `/api/sleep` and `/api/cry` has the same core shape:
 `theme`, `defaultPaperStyle`, `defaultPageBorder`, `createdAt`, `updatedAt`.
 
 **Journal** — `_id`, `userId`, `title`, `content`, `mood`, `tags[]`, `date`, `isFavorite`,
-`isDraft`, `isLocked`, `isTimeCapsule` / `unlockDate`, `imageUrl`, `audioUrl`, `audioTranscript`,
+`scrapbook`, `isDraft`, `isLocked`, `isTimeCapsule` / `unlockDate`, `imageUrl`, `audioUrl`, `audioTranscript`,
 page styling (`paperStyle`, `pageBorder`, `font`, `layout`, `decorations`, `stickyNotes`, …),
 `createdAt`, `updatedAt`.
+
+`scrapbook` is `{ version, pages: [{ id, background, elements: [] }] }`. A page is 1200 x 720 units;
+each element has a `type`, `x`, `y`, `w`, `h` and `rotation` plus its own fields, and array order is
+layer order. `backend/utils/scrapbook.js` cleans it on save and derives `content` from its text.
+Entries from the simple editor have no `scrapbook`.
 
 **Mood**, **Sleep** and **Cry** — per-user daily check-ins: a mood and note; bed time, wake time and
 quality; or cry intensity, trigger and how you felt afterwards.

@@ -1,20 +1,21 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
   BookOpen,
   CalendarDays,
-  HeartPulse,
+  ChevronDown,
   Settings,
   LogOut,
-  PenLine,
   Moon,
-  Sun,
+  Smile,
   Sparkles,
+  Sticker,
+  Sun,
   Droplet,
   NotebookTabs,
 } from 'lucide-react';
 import Logo from './Logo';
-import { SprigLeft } from './Botanical';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTheme } from '../context/ThemeContext';
@@ -22,31 +23,31 @@ import { useTheme } from '../context/ThemeContext';
 export const NAV_ITEMS = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/journal', label: 'My Journal', icon: BookOpen },
-  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { to: '/mood', label: 'Mood Tracker', icon: HeartPulse },
-  { to: '/log', label: 'Log', icon: Droplet },
-  { to: '/recap', label: 'Monthly Recap', icon: NotebookTabs },
-  { to: '/memories', label: 'Memories', icon: Sparkles },
+  { to: '/mood', label: 'Mood Tracker', icon: Smile },
+  { to: '/stickers', label: 'Stickers', icon: Sticker },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const linkClass = ({ isActive }) =>
-  `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
-    isActive
-      ? 'text-[rgb(var(--heading))]'
-      : 'text-[rgb(var(--text-muted))] hover:text-[rgb(var(--heading))]'
-  }`;
+/** Places for looking back, tucked under one heading so the main list stays short. */
+export const LOOK_BACK_ITEMS = [
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/memories', label: 'Memories', icon: Sparkles },
+  { to: '/recap', label: 'Monthly Recap', icon: NotebookTabs },
+  { to: '/log', label: 'Sleep & Cry Log', icon: Droplet },
+];
 
-const linkStyle = ({ isActive }) => ({
-  backgroundColor: isActive ? 'rgb(var(--accent) / 0.35)' : 'transparent',
-});
-
-/** Persistent desktop sidebar. Mobile uses MobileNav instead. */
-export default function Sidebar({ onNavigate }) {
+/**
+ * App navigation. `rail` collapses it to icons on mid-sized screens, which the
+ * page editor uses to give the canvas more room; labels stay available to
+ * screen readers and as tooltips.
+ */
+export default function Sidebar({ onNavigate, rail = false }) {
   const { user, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { isDark, toggleTheme } = useTheme();
+  const [lookBackOpen, setLookBackOpen] = useState(() => LOOK_BACK_ITEMS.some((i) => pathname.startsWith(i.to)));
 
   const handleLogout = () => {
     logout();
@@ -54,83 +55,76 @@ export default function Sidebar({ onNavigate }) {
     navigate('/login', { replace: true });
   };
 
+  const word = rail ? 'lg:sr-only xl:not-sr-only' : '';
+  const row = `flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[15px] font-medium transition-colors duration-200 ${rail ? 'lg:justify-center lg:px-0 xl:justify-start xl:px-3.5' : ''}`;
+
+  const item = ({ to, label, icon: Icon }) => (
+    <NavLink
+      key={to}
+      to={to}
+      title={rail ? label : undefined}
+      onClick={onNavigate}
+      className={({ isActive }) => `${row} text-[rgb(var(--heading))] ${isActive ? '' : 'hover:bg-[rgb(var(--accent)/0.18)]'}`}
+      style={({ isActive }) => ({ backgroundColor: isActive ? 'rgb(var(--accent) / 0.55)' : undefined })}
+    >
+      <Icon size={19} strokeWidth={1.7} aria-hidden="true" className="shrink-0" />
+      <span className={word}>{label}</span>
+    </NavLink>
+  );
+
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
-      <div className="px-6 pb-6 pt-7">
-        <Logo />
+    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden" style={{ backgroundColor: 'rgb(var(--sidebar))' }}>
+      <div className="flex justify-center px-4 pb-6 pt-7">
+        <Logo stacked rail={rail} />
       </div>
 
       <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={linkClass} style={linkStyle} onClick={onNavigate}>
-            {({ isActive }) => (
-              <>
-                <Icon
-                  size={17}
-                  aria-hidden="true"
-                  style={{ color: isActive ? 'rgb(var(--brandy))' : 'currentColor' }}
-                />
-                <span>{label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
+        {NAV_ITEMS.map(item)}
 
-        <div className="px-0.5 pt-4">
-          <NavLink
-            to="/journal/new"
-            onClick={onNavigate}
-            className="btn btn-primary w-full !rounded-xl"
+        <div className="!mt-4 border-t pt-3" style={{ borderColor: 'rgb(var(--accent) / 0.5)' }}>
+          <button
+            type="button"
+            onClick={() => setLookBackOpen((o) => !o)}
+            aria-expanded={lookBackOpen}
+            title={rail ? 'Look back' : undefined}
+            className={`${row} text-[rgb(var(--heading))] hover:bg-[rgb(var(--accent)/0.18)]`}
           >
-            <PenLine size={16} aria-hidden="true" />
-            New Entry
-          </NavLink>
+            <ChevronDown size={19} strokeWidth={1.7} aria-hidden="true" className={`shrink-0 transition-transform ${lookBackOpen ? '' : '-rotate-90'}`} />
+            <span className={word}>Look back</span>
+          </button>
+          {lookBackOpen && <div className="mt-1 space-y-1">{LOOK_BACK_ITEMS.map(item)}</div>}
         </div>
       </nav>
 
-      {/* Decorative sprig, hidden on short screens so it never crowds the nav */}
-      <SprigLeft className="pointer-events-none mx-auto hidden h-32 w-20 shrink-0 opacity-70 2xl:block" />
-
-      <div className="mt-4 border-t px-3 pb-5 pt-4">
-        <NavLink
-          to="/settings"
-          onClick={onNavigate}
-          className="flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-[rgb(var(--surface-alt))]"
+      <div className={`mt-4 flex items-center gap-1 px-3 pb-5 ${rail ? 'lg:flex-col xl:flex-row' : ''}`}>
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-medium"
+          style={{ backgroundColor: '#8A6675', color: '#FFF9F7' }}
+          aria-hidden="true"
         >
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-serif text-sm font-semibold"
-            style={{ backgroundColor: 'rgb(var(--accent) / 0.45)', color: 'rgb(var(--heading))' }}
-            aria-hidden="true"
-          >
-            {user?.name?.[0]?.toUpperCase() || 'D'}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium" style={{ color: 'rgb(var(--text))' }}>
-              {user?.name}
-            </span>
-            <span className="muted block truncate text-xs">{user?.email}</span>
-          </span>
-        </NavLink>
-
-        <div className="mt-1 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="muted flex flex-1 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors hover:bg-[rgb(var(--surface-alt))] hover:text-[rgb(var(--brandy))]"
-          >
-            <LogOut size={17} aria-hidden="true" />
-            Log Out
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="muted hidden rounded-xl p-2.5 transition-colors hover:bg-[rgb(var(--surface-alt))] hover:text-[rgb(var(--heading))] lg:block"
-          >
-            {isDark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-        </div>
+          {user?.name?.[0]?.toUpperCase() || 'D'}
+        </span>
+        <span className={`min-w-0 flex-1 truncate px-1.5 text-sm font-medium ${word}`} style={{ color: 'rgb(var(--heading))' }} title={user?.email}>
+          {user?.name}
+        </span>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="rounded-full p-2 text-[rgb(var(--heading))] transition-colors hover:bg-[rgb(var(--accent)/0.3)]"
+        >
+          {isDark ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+        <button
+          type="button"
+          onClick={handleLogout}
+          aria-label="Log out"
+          title="Log out"
+          className="rounded-full p-2 text-[rgb(var(--heading))] transition-colors hover:bg-[rgb(var(--accent)/0.3)]"
+        >
+          <LogOut size={17} />
+        </button>
       </div>
     </div>
   );

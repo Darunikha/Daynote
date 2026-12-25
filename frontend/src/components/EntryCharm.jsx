@@ -10,7 +10,7 @@ import { getDecoration } from '../utils/decorations';
  * a little further along the edge instead of stacking exactly on top of the
  * last, so a handful of charms still reads as an intentional little cluster.
  */
-export default function EntryCharm({ values, className = '' }) {
+export default function EntryCharm({ values, scale = 1, className = '' }) {
   const list = (Array.isArray(values) ? values : [values]).filter((v) => v && v !== 'none');
   if (!list.length) return null;
 
@@ -41,7 +41,8 @@ export default function EntryCharm({ values, className = '' }) {
               bottom: offset.bottom,
               left: offset.left != null ? offset.left + shiftLeft : undefined,
               right: offset.right != null ? offset.right + shiftRight : undefined,
-              transform: `rotate(${rotate}deg)`,
+              transform: `scale(${scale}) rotate(${rotate}deg)`,
+              transformOrigin: `${corner.startsWith('bottom') ? 'bottom' : 'top'} ${corner.endsWith('left') ? 'left' : 'right'}`,
             }}
           >
             <Charm className="h-full w-full" />

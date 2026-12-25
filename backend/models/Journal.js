@@ -160,6 +160,29 @@ const stickyNoteSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// A freeform scrapbook: pages of placed elements. Elements are cleaned by
+// utils/scrapbook.js before they get here, and their array order is the layer
+// order. Entries written before the scrapbook editor simply don't have one.
+const scrapbookSchema = new mongoose.Schema(
+  {
+    version: { type: Number, default: 1 },
+    pages: {
+      type: [
+        new mongoose.Schema(
+          {
+            id: { type: String, required: true },
+            background: { type: String, default: 'warm-cream' },
+            elements: { type: [mongoose.Schema.Types.Mixed], default: [] },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
 const journalSchema = new mongoose.Schema(
   {
     userId: {
@@ -219,6 +242,7 @@ const journalSchema = new mongoose.Schema(
       default: [],
       set: (notes) => (Array.isArray(notes) ? notes : []).slice(0, MAX_STICKY_NOTES),
     },
+    scrapbook: { type: scrapbookSchema, default: undefined },
     date: { type: Date, default: Date.now, index: true },
     isFavorite: { type: Boolean, default: false },
     isDraft: { type: Boolean, default: false },
