@@ -8,7 +8,9 @@ import journalService from '../services/journalService';
 import { getErrorMessage } from '../services/api';
 import { backupKey, clearBackup, readBackup } from '../scrapbook/backup';
 import { classicToPages } from '../scrapbook/convert';
+import { pageFromLayout } from '../scrapbook/layouts';
 import { createPage, dropSpot } from '../scrapbook/model';
+import MyLayouts from '../scrapbook/MyLayouts';
 import PageView from '../scrapbook/PageView';
 import { TemplateGrid, stickerElement } from '../scrapbook/panels';
 import ScrapbookEditor from '../scrapbook/ScrapbookEditor';
@@ -42,7 +44,8 @@ const pageWithStickers = (names, own = []) => {
 const Shell = ({ children }) => <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</div>;
 
 /** First stop for a new entry: pick a layout, a blank page, or just write. */
-function StartPage({ date, unfinished, onContinue, onDiscard, onPick }) {
+function StartPage({ date, unfinished, onContinue, onDiscard, onPick, onPickMine }) {
+  const columns = 'grid-cols-1 gap-x-6 gap-y-8 min-[480px]:grid-cols-2 lg:grid-cols-3';
   return (
     <Shell>
       <h1 className="text-3xl sm:text-4xl">Start a new page</h1>
@@ -64,9 +67,17 @@ function StartPage({ date, unfinished, onContinue, onDiscard, onPick }) {
         </div>
       )}
 
+      <MyLayouts
+        onPick={onPickMine}
+        removable
+        className={`mb-12 ${columns}`}
+        heading={<h2 className="mb-4 mt-8 text-xl">My layouts</h2>}
+      />
+
       <div className="mt-8">
+        <h2 className="mb-4 text-xl">Ready-made layouts</h2>
         <TemplateGrid
-          className="grid-cols-1 gap-x-6 gap-y-8 min-[480px]:grid-cols-2 lg:grid-cols-3"
+          className={columns}
           onPick={onPick}
           extra={
             <li>
@@ -173,14 +184,15 @@ export default function EntryEditor() {
   const template = params.get('template');
   const stickers = params.get('stickers');
   const { state: passed } = useLocation();
+  const layout = params.get('layout') ? passed?.layout : null;
   useEffect(() => {
-    if (id || (!isTemplate(template) && !stickers)) {
+    if (id || (!isTemplate(template) && !stickers && !layout)) {
       if (!id) setSession((s) => (s?.key?.startsWith('new') ? null : s));
       return;
     }
-    const page = stickers ? pageWithStickers(stickers.split(',').slice(0, 24), passed?.stickers) : buildTemplate(template, `${date}T12:00`);
+    const page = stickers ? pageWithStickers(stickers.split(',').slice(0, 24), passed?.stickers) : layout ? pageFromLayout(layout, date) : buildTemplate(template, `${date}T12:00`);
     setSession({ key: `new-${page.id}`, pages: [page], meta: metaFrom({ date: `${date}T12:00` }), dirty: Boolean(stickers) });
-  }, [id, template, stickers, passed, date]);
+  }, [id, template, stickers, layout, passed, date]);
 
   const unlock = async (value) => {
     setPassword({ busy: true, error: '' });
@@ -216,7 +228,7 @@ export default function EntryEditor() {
 
   if (!id) {
     if (params.get('mode') === 'write') return <Shell><JournalEditor /></Shell>;
-    if (isTemplate(template) || stickers) return null;
+    if (isTemplate(template) || stickers || layout) return null;
     return (
       <StartPage
         date={date}
@@ -227,6 +239,7 @@ export default function EntryEditor() {
           setUnfinished(null);
         }}
         onPick={(value) => navigate(`/journal/new?template=${value}&date=${date}`)}
+        onPickMine={(l) => navigate(`/journal/new?layout=${l.id}&date=${date}`, { state: { layout: l } })}
       />
     );
   }

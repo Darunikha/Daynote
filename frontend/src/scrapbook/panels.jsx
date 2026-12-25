@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eraser, Highlighter, PenLine } from 'lucide-react';
+import { BookmarkPlus, Eraser, Highlighter, PenLine } from 'lucide-react';
 import PaperStylePicker from '../components/PaperStylePicker';
 import JournalPrompt from '../components/JournalPrompt';
 import { STICKY_NOTE_DESIGNS } from '../utils/stickyNotes';
@@ -7,6 +7,7 @@ import { BRANDY, FEATURED_BACKGROUNDS, FLAMINGO, INK, KRAFT, OLIVE, PLUM, ROSE, 
 import { ElementContent } from './ElementView';
 import PageView, { pageBackground } from './PageView';
 import { createElement } from './model';
+import MyLayouts from './MyLayouts';
 import MyStickers from './MyStickers';
 import { STICKERS, STICKER_GROUPS, StickerArt } from './stickers';
 import { TEMPLATES, buildTemplate } from './templates';
@@ -277,5 +278,25 @@ export function TemplateGrid({ onPick, className = 'grid-cols-2 gap-3', extra })
       ))}
       {extra}
     </ul>
+  );
+}
+
+/** What the layout button offers: the person's own layouts, a way to add one, and the ready-made ones. */
+export function LayoutPanel({ onPick, onPickMine, onSave }) {
+  return (
+    <>
+      <section>
+        <Heading>My layouts</Heading>
+        <MyLayouts onPick={onPickMine} empty={<p className="muted text-xs leading-relaxed">Made a page you love? Save it here and start others from it.</p>} />
+        <button type="button" className="sb-tool mt-3 !px-2.5" onClick={onSave}>
+          <BookmarkPlus size={16} aria-hidden="true" />
+          Save this page as a layout
+        </button>
+      </section>
+      <section className="mt-5">
+        <Heading>Ready-made</Heading>
+        <TemplateGrid onPick={onPick} />
+      </section>
+    </>
   );
 }

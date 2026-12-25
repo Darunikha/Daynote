@@ -1,10 +1,10 @@
 import { useDeferredValue } from 'react';
-import { ArrowDown, ArrowUp, Copy, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookmarkPlus, Copy, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
 import { MAX_PAGES } from './constants';
 import PageView from './PageView';
 
 /** Page thumbnails: a column beside the canvas, or a strip under it on small screens. */
-export default function PagesPanel({ pages, currentId, onSelect, onAdd, onAddFromTemplate, onDuplicate, onDelete, onMove }) {
+export default function PagesPanel({ pages, currentId, onSelect, onAdd, onAddFromTemplate, onDuplicate, onSaveLayout, onDelete, onMove }) {
   // Thumbnails may lag a frame or two behind while something is being dragged.
   const shown = useDeferredValue(pages);
   const full = pages.length >= MAX_PAGES;
@@ -31,6 +31,7 @@ export default function PagesPanel({ pages, currentId, onSelect, onAdd, onAddFro
                   <PageAction label="Move page up" onClick={() => onMove(-1)} disabled={i === 0} icon={ArrowUp} />
                   <PageAction label="Move page down" onClick={() => onMove(1)} disabled={i === shown.length - 1} icon={ArrowDown} />
                   <PageAction label="Duplicate page" onClick={onDuplicate} disabled={full} icon={Copy} />
+                  <PageAction label="Save page as a layout" onClick={onSaveLayout} icon={BookmarkPlus} />
                   <PageAction label="Delete page" onClick={onDelete} disabled={pages.length === 1} icon={Trash2} />
                 </div>
               )}

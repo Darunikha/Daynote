@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Journal = require('../models/Journal');
+const Layout = require('../models/Layout');
 const Sticker = require('../models/Sticker');
 const { PAPER_STYLES, PAGE_BORDERS } = require('../models/Journal');
 const { ok, fail, asyncHandler } = require('../utils/response');
@@ -64,6 +65,7 @@ const updatePassword = asyncHandler(async (req, res) => {
 const deleteAccount = asyncHandler(async (req, res) => {
   await Journal.deleteMany({ userId: req.user._id });
   await Sticker.deleteMany({ userId: req.user._id });
+  await Layout.deleteMany({ userId: req.user._id });
   await deleteFiles(req.user._id);
   await User.findByIdAndDelete(req.user._id);
   return ok(res, { message: 'Your account and entries have been deleted' });

@@ -92,6 +92,7 @@ app.use('/api/cry', require('./routes/cryRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/upload', require('./routes/uploadRoutes'));
 app.use('/api/stickers', require('./routes/stickerRoutes'));
+app.use('/api/layouts', require('./routes/layoutRoutes'));
 
 app.use(notFound);
 app.use(errorHandler);

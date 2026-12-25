@@ -1,54 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { Spinner } from '../components/Loading';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../services/api';
 import stickerService from '../services/stickerService';
 import { prepareSticker } from './images';
 import { StickerArt } from './stickers';
-
-// Kept between visits so the panel opens with the stickers already in it. Tied
-// to the account, so signing in as someone else starts empty.
-let remembered = { userId: null, list: null };
+import useMine from './useMine';
 
 /**
  * The stickers someone has uploaded, with a tile to add more. `onRemove` turns
  * on the remove buttons and is told which sticker went.
  */
 export default function MyStickers({ onPick, onRemove, selected = [], size = 56, columns = 'grid-cols-4' }) {
-  const { user } = useAuth();
   const toast = useToast();
-  const userId = user?._id;
+  const { list, update, failed, reload } = useMine('stickers', stickerService.list);
   const inputRef = useRef(null);
-  const [list, setList] = useState(remembered.userId === userId ? remembered.list : null);
-  const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(0);
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
-
-  const update = useCallback(
-    (change) => {
-      const before = remembered.userId === userId ? remembered.list : null;
-      remembered = { userId, list: change(before || []) };
-      setList(remembered.list);
-    },
-    [userId]
-  );
-
-  const load = useCallback(() => {
-    setFailed(false);
-    return stickerService.list().then((stickers) => update(() => stickers));
-  }, [update]);
-
-  useEffect(() => {
-    let active = true;
-    load().catch(() => active && setFailed(true));
-    return () => {
-      active = false;
-    };
-  }, [load]);
 
   const add = async (files) => {
     setAdding(files.length);
@@ -124,7 +95,7 @@ export default function MyStickers({ onPick, onRemove, selected = [], size = 56,
       {failed && (
         <p role="alert" className="muted mt-2 text-xs">
           Your own stickers could not be loaded.{' '}
-          <button type="button" className="underline" onClick={() => load().catch(() => setFailed(true))}>Try again</button>
+          <button type="button" className="underline" onClick={reload}>Try again</button>
         </p>
       )}
       {list?.length === 0 && !failed && <p className="muted mt-2 text-xs leading-relaxed">PNGs with a see-through background look best.</p>}

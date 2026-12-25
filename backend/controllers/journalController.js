@@ -467,7 +467,7 @@ const deleteJournal = asyncHandler(async (req, res) => {
   const entry = await Journal.findOneAndDelete(scoped(req, { _id: req.params.id }));
   if (!entry) return fail(res, 'We could not find that entry', 404);
 
-  // Photos go with the entry, unless another entry or a saved sticker still uses them.
+  // Photos go with the entry, unless another entry, a layout or a saved sticker still uses them.
   await deleteUnusedFiles(req.user._id, scrapbookFiles(entry));
 
   return ok(res, { message: 'Journal entry deleted successfully', data: { id: entry._id } });

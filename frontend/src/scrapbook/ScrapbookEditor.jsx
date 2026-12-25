@@ -12,9 +12,11 @@ import Canvas from './Canvas';
 import { MAX_ELEMENTS, MAX_PAGES, PAGE_H, PAGE_W, PLUM, SWATCHES } from './constants';
 import DetailsPanel from './DetailsPanel';
 import { uploadPhoto } from './images';
+import { pageFromLayout } from './layouts';
 import { cloneElements, clonePage, createElement, createPage, dropSpot, reorder } from './model';
 import PagesPanel from './PagesPanel';
-import { BackgroundPanel, DrawBar, PaperPanel, ShapePanel, StickerPanel, TemplateGrid, TextPanel, stickerElement } from './panels';
+import { BackgroundPanel, DrawBar, LayoutPanel, PaperPanel, ShapePanel, StickerPanel, TextPanel, stickerElement } from './panels';
+import SaveLayoutDialog from './SaveLayoutDialog';
 import SelectionBar, { colorTargets } from './SelectionBar';
 import { getSticker } from './stickers';
 import { buildTemplate } from './templates';
@@ -62,6 +64,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
   const [penState, setPen] = useState({ mode: 'pen', size: 5 });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [savingLayout, setSavingLayout] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [zoom, setZoom] = useState('fit');
   const [desk, setDesk] = useState({ w: 0, h: 0 });
@@ -341,7 +344,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
         save(Boolean(initialMeta.isDraft));
         return;
       }
-      if (isTyping(e.target) || detailsOpen || confirmLeave) return;
+      if (isTyping(e.target) || detailsOpen || confirmLeave || savingLayout) return;
       const run = (action) => {
         e.preventDefault();
         action();
@@ -375,7 +378,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
       if (e.type === 'cut') removeSelected();
     },
     paste: (e) => {
-      if (isTyping(e.target) || detailsOpen) return;
+      if (isTyping(e.target) || detailsOpen || savingLayout) return;
       if (e.clipboardData.getData('text/plain') === CLIP_MARK) paste(clipboard.current);
       else if (e.clipboardData.files.length) addPhotos([...e.clipboardData.files]);
       else return;
@@ -403,6 +406,13 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
     setTool((t) => (t === value ? null : value));
   };
 
+  const openSaveLayout = () => {
+    setTool(null);
+    setEditing(null);
+    setSavingLayout(true);
+  };
+  const closeSaveLayout = useCallback(() => setSavingLayout(false), []);
+
   const panel = {
     text: () => <TextPanel onAdd={addElement} />,
     sticker: () => <StickerPanel onPick={(s) => addElement(stickerElement(s))} />,
@@ -410,11 +420,16 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
     shape: () => <ShapePanel onAdd={addElement} color={color} />,
     background: () => <BackgroundPanel value={page.background} onChange={(background) => changePage((p) => ({ ...p, background }))} />,
     template: () => (
-      <TemplateGrid
+      <LayoutPanel
         onPick={(value) => {
           insertPage(buildTemplate(value, `${meta.date}T12:00`));
           setTool(null);
         }}
+        onPickMine={(layout) => {
+          insertPage(pageFromLayout(layout, meta.date));
+          setTool(null);
+        }}
+        onSave={openSaveLayout}
       />
     ),
   }[tool];
@@ -501,7 +516,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
             ref={panelRef}
             role="region"
             aria-label={tool === 'template' ? 'Page layouts' : TOOLS.find((t) => t.value === tool)?.label}
-            className={`card fixed inset-x-0 bottom-0 z-50 max-h-[56vh] overflow-y-auto !rounded-b-none p-4 shadow-paper-lg sm:absolute sm:bottom-auto sm:left-5 sm:right-auto sm:top-[calc(100%+8px)] sm:max-h-[min(62vh,560px)] sm:!rounded-xl ${tool === 'template' ? 'sm:left-auto sm:right-5 sm:w-[460px]' : 'sm:w-[340px]'}`}
+            className={`card fixed inset-x-0 bottom-0 z-50 max-h-[56vh] overflow-y-auto !rounded-b-none p-4 shadow-paper-lg sm:absolute sm:bottom-auto sm:top-[calc(100%+8px)] sm:max-h-[min(62vh,560px)] sm:!rounded-xl ${tool === 'template' ? 'sm:left-auto sm:right-5 sm:w-[460px]' : 'sm:left-5 sm:right-auto sm:w-[340px]'}`}
           >
             <button type="button" aria-label="Close" className="sb-tool float-right !h-7 !px-1.5 sm:!hidden" onClick={() => setTool(null)}><X size={16} /></button>
             {panel()}
@@ -577,6 +592,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
           onAdd={() => insertPage(createPage(page.background))}
           onAddFromTemplate={() => setTool((t) => (t === 'template' ? null : 'template'))}
           onDuplicate={() => insertPage(clonePage(page))}
+          onSaveLayout={openSaveLayout}
           onDelete={deletePage}
           onMove={movePage}
         />
@@ -595,6 +611,9 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
           onSaveDraft={() => save(true)}
           onClose={() => setDetailsOpen(false)}
         />
+      )}
+      {savingLayout && (
+        <SaveLayoutDialog page={page} defaultName={meta.title} isPrivate={isLocked || lockPassword !== '' || meta.isTimeCapsule} onClose={closeSaveLayout} />
       )}
       <ConfirmDialog open={confirmLeave} title="Leave without saving?" message="The changes you made since your last save will be lost." confirmLabel="Leave without saving" cancelLabel="Keep editing" onConfirm={leave} onCancel={() => setConfirmLeave(false)} />
     </div>
