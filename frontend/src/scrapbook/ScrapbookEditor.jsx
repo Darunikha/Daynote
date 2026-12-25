@@ -14,7 +14,7 @@ import DetailsPanel from './DetailsPanel';
 import { uploadPhoto } from './images';
 import { cloneElements, clonePage, createElement, createPage, dropSpot, reorder } from './model';
 import PagesPanel from './PagesPanel';
-import { BackgroundPanel, DrawBar, PaperPanel, ShapePanel, StickerGrid, TemplateGrid, TextPanel, stickerElement } from './panels';
+import { BackgroundPanel, DrawBar, PaperPanel, ShapePanel, StickerPanel, TemplateGrid, TextPanel, stickerElement } from './panels';
 import SelectionBar, { colorTargets } from './SelectionBar';
 import { getSticker } from './stickers';
 import { buildTemplate } from './templates';
@@ -405,7 +405,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
 
   const panel = {
     text: () => <TextPanel onAdd={addElement} />,
-    sticker: () => <StickerGrid onPick={(s) => addElement(stickerElement(s))} />,
+    sticker: () => <StickerPanel onPick={(s) => addElement(stickerElement(s))} />,
     paper: () => <PaperPanel onAdd={addElement} />,
     shape: () => <ShapePanel onAdd={addElement} color={color} />,
     background: () => <BackgroundPanel value={page.background} onChange={(background) => changePage((p) => ({ ...p, background }))} />,

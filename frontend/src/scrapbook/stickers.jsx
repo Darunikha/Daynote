@@ -1,5 +1,6 @@
 import { DECORATIONS } from '../utils/decorations';
 import { MOODS } from '../utils/moods';
+import { mediaUrl } from '../services/uploadService';
 import { BRANDY, FLAMINGO, INK, OLIVE, PLUM, ROSE } from './constants';
 
 /**
@@ -306,7 +307,9 @@ export const STICKER_GROUPS = [
 const STICKER_MAP = Object.fromEntries(STICKERS.map((s) => [s.value, s]));
 export const getSticker = (value) => STICKER_MAP[value];
 
-export const StickerArt = ({ value, color }) => {
+/** A built-in sticker, or with `src` one of the user's own. */
+export const StickerArt = ({ value, color, src }) => {
+  if (src) return <img src={mediaUrl(src)} alt="" draggable={false} loading="lazy" className="block h-full w-full object-contain" />;
   const s = STICKER_MAP[value];
   if (!s) return null;
   return <s.Art color={color || s.color || INK} />;

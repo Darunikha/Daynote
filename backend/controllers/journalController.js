@@ -24,7 +24,7 @@ const {
   scrapbookFiles,
   scrapbookCover,
 } = require('../utils/scrapbook');
-const { deleteFiles } = require('../config/fileStore');
+const { deleteUnusedFiles } = require('../utils/unusedFiles');
 
 /** Every query is locked to the signed-in user, so entries can never leak across accounts. */
 const scoped = (req, extra = {}) => ({ userId: req.user._id, ...extra });
@@ -467,22 +467,8 @@ const deleteJournal = asyncHandler(async (req, res) => {
   const entry = await Journal.findOneAndDelete(scoped(req, { _id: req.params.id }));
   if (!entry) return fail(res, 'We could not find that entry', 404);
 
-  // Photos go with the entry, unless another entry still uses them. A failed
-  // cleanup leaves a stray file behind; it must not fail the delete itself.
-  try {
-    const names = scrapbookFiles(entry);
-    const unused = [];
-    for (const name of names) {
-      const url = `/api/upload/files/${name}`;
-      const inUse = await Journal.exists(
-        scoped(req, { $or: [{ imageUrl: url }, { 'scrapbook.pages.elements.src': url }] })
-      );
-      if (!inUse) unused.push(name);
-    }
-    if (unused.length) await deleteFiles(req.user._id, unused);
-  } catch (err) {
-    console.error('[uploads] could not clean up photos:', err.message);
-  }
+  // Photos go with the entry, unless another entry or a saved sticker still uses them.
+  await deleteUnusedFiles(req.user._id, scrapbookFiles(entry));
 
   return ok(res, { message: 'Journal entry deleted successfully', data: { id: entry._id } });
 });

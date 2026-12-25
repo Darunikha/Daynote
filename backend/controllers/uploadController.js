@@ -1,6 +1,6 @@
 const { isCloudinaryConfigured, uploadBuffer } = require('../config/cloudinary');
 const { sniffImageType, saveFile, findFile, openFile } = require('../config/fileStore');
-const { ok, fail, asyncHandler } = require('../utils/response');
+const { ok, fail, asyncHandler, ApiError } = require('../utils/response');
 
 // GET /api/upload/status -> photos always work: Cloudinary when it is set up, the database otherwise
 const uploadStatus = (req, res) =>
@@ -9,26 +9,24 @@ const uploadStatus = (req, res) =>
     data: { enabled: true, storage: isCloudinaryConfigured ? 'cloudinary' : 'database' },
   });
 
+/** Keeps an uploaded image wherever this server stores them. */
+const storeImage = async (file, userId) => {
+  if (isCloudinaryConfigured) {
+    const result = await uploadBuffer(file.buffer, `daynote/${userId}`, 'image');
+    return { imageUrl: result.secure_url, publicId: result.public_id };
+  }
+
+  const contentType = sniffImageType(file.buffer);
+  if (!contentType) throw new ApiError('Please choose a JPG, PNG, WebP, GIF or AVIF image', 400);
+
+  const name = await saveFile(file.buffer, contentType, userId);
+  return { imageUrl: `/api/upload/files/${name}`, publicId: name };
+};
+
 // POST /api/upload
 const uploadImage = asyncHandler(async (req, res) => {
   if (!req.file) return fail(res, 'Please choose an image to upload', 400);
-
-  if (isCloudinaryConfigured) {
-    const result = await uploadBuffer(req.file.buffer, `daynote/${req.user._id}`, 'image');
-    return ok(res, {
-      message: 'Image uploaded successfully',
-      data: { imageUrl: result.secure_url, publicId: result.public_id },
-    });
-  }
-
-  const contentType = sniffImageType(req.file.buffer);
-  if (!contentType) return fail(res, 'Please choose a JPG, PNG, WebP, GIF or AVIF image', 400);
-
-  const name = await saveFile(req.file.buffer, contentType, req.user._id);
-  return ok(res, {
-    message: 'Image uploaded successfully',
-    data: { imageUrl: `/api/upload/files/${name}`, publicId: name },
-  });
+  return ok(res, { message: 'Image uploaded successfully', data: await storeImage(req.file, req.user._id) });
 });
 
 // GET /api/upload/files/:name
@@ -63,4 +61,4 @@ const uploadAudioFile = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { uploadImage, uploadAudioFile, uploadStatus, serveFile };
+module.exports = { storeImage, uploadImage, uploadAudioFile, uploadStatus, serveFile };

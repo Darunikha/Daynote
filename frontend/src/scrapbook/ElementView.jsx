@@ -266,7 +266,7 @@ export const ElementContent = memo(function ElementContent({ el, mode, editor })
     case 'sticker':
       return (
         <div className="absolute inset-0" style={{ filter: 'drop-shadow(0 1px 1.5px rgba(92,64,51,.22))' }}>
-          <StickerArt value={el.variant} color={el.color} />
+          <StickerArt value={el.variant} color={el.color} src={el.src} />
         </div>
       );
     case 'tape':

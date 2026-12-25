@@ -22,7 +22,7 @@ export const colorTargets = (el) => {
   if (el.type === 'text') return el.variant && el.variant !== 'none' && !el.variant.startsWith('note:') ? ['color', 'fill'] : ['color'];
   if (el.type === 'shape' && !isLine) return el.strokeWidth ? ['fill', 'color'] : ['fill'];
   if (el.type === 'calendar') return ['color', 'fill'];
-  if (el.type === 'image') return [];
+  if (el.type === 'image' || (el.type === 'sticker' && el.src)) return [];
   return ['color'];
 };
 const TARGET_LABEL = { text: { color: 'Ink', fill: 'Paper' }, calendar: { color: 'Ink', fill: 'Paper' }, shape: { color: 'Outline', fill: 'Fill' } };

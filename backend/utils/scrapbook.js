@@ -67,6 +67,8 @@ const cleanElement = (el, index) => {
     out.src = isImageSrc(el.src) ? el.src : '';
     out.caption = str(el.caption, 120);
   }
+  // One of the user's own stickers: a picture instead of a built-in drawing.
+  if (el.type === 'sticker' && isImageSrc(el.src)) out.src = el.src;
   if (el.type === 'drawing') {
     const points = Array.isArray(el.points) ? el.points.filter(Number.isFinite) : [];
     out.points = points.slice(0, MAX_POINTS - (MAX_POINTS % 2)).map((p) => num(p, -100, 1100, 0));
@@ -130,13 +132,16 @@ const scrapbookText = (scrapbook) =>
     .filter(Boolean)
     .join('\n\n');
 
+/** The stored file an address points at, or undefined when it lives elsewhere. */
+const fileNameOf = (url) => FILE_URL_RE.exec(url || '')?.[1];
+
 /** Names of files this server stores that the entry points at. */
 const scrapbookFiles = (entry) => {
   const urls = [
     entry?.imageUrl,
     ...(entry?.scrapbook?.pages || []).flatMap((p) => (p.elements || []).map((el) => el.src)),
   ];
-  return [...new Set(urls.map((u) => FILE_URL_RE.exec(u || '')?.[1]).filter(Boolean))];
+  return [...new Set(urls.map(fileNameOf).filter(Boolean))];
 };
 
 /** Lists only need the cover, not every page of every entry. */
@@ -153,6 +158,7 @@ module.exports = {
   scrapbookProblem,
   scrapbookText,
   scrapbookFiles,
+  fileNameOf,
   scrapbookCover,
   isImageSrc,
 };

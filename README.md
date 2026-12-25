@@ -40,7 +40,8 @@ can ever read, edit or delete another user's entries.
   spread, mood board, reading journal) or a blank page.
 - **Download pages** — save the page you're reading as an image, or the whole entry as a PDF to print
   or share.
-- **Stickers** — the full sticker collection on one page; pick a few to start a page with them.
+- **Stickers** — the full sticker collection on one page; pick a few to start a page with them. Upload
+  your own pictures too: see-through edges are trimmed, and they stay in your collection.
 - **Journal CRUD** — write, read, edit and delete entries with a title, content, mood, tags, a date,
   an optional photo, and a favourite flag. Drafts are supported.
 - **Simple editor** — entries can still be written words-first, and turned into scrapbook pages later.
@@ -95,10 +96,10 @@ Daynote/
 ├── backend/
 │   ├── server.js          # Express app: middleware, routes, error handling
 │   ├── config/            # db.js (Mongoose), fileStore.js (photos), cloudinary.js (optional)
-│   ├── controllers/       # auth, journal, mood, sleep, cry, user, upload
+│   ├── controllers/       # auth, journal, mood, sleep, cry, user, upload, sticker
 │   ├── middleware/        # auth (JWT), errorHandler, upload (Multer)
-│   ├── models/            # User, Journal, Mood, Sleep, Cry
-│   ├── routes/            # auth, journal, mood, sleep, cry, user, upload
+│   ├── models/            # User, Journal, Mood, Sleep, Cry, Sticker
+│   ├── routes/            # auth, journal, mood, sleep, cry, user, upload, sticker
 │   ├── scripts/           # local Mongo helpers, list-users.js, reset-pw.js
 │   ├── utils/             # response helpers, token generation, seed.js
 │   └── .env.example
@@ -110,7 +111,7 @@ Daynote/
         ├── pages/         # Landing, Login, Register, Dashboard, MyJournal, …
         ├── context/       # AuthContext, ThemeContext, ToastContext
         ├── scrapbook/     # page editor: canvas, tools, stickers, templates, renderer
-        ├── services/      # axios instance + api, auth, journal, user, upload
+        ├── services/      # axios instance + api, auth, journal, user, upload, sticker
         ├── hooks/         # useDebounce, useJournals
         ├── utils/         # moods.js, format.js
         └── index.css      # theme tokens and component classes
@@ -384,6 +385,9 @@ Each of `/api/moods`, `/api/sleep` and `/api/cry` has the same core shape:
 | GET    | `/api/upload/files/:name` | A photo stored in MongoDB (public, unguessable name) |
 | POST   | `/api/upload`         | Upload one image (multipart field name `image`)   |
 | POST   | `/api/upload/audio`   | Upload one audio clip (multipart field name `audio`) |
+| GET    | `/api/stickers`       | The user's own stickers                           |
+| POST   | `/api/stickers`       | Add a sticker (multipart `image`, `label`, `width`, `height`) |
+| DELETE | `/api/stickers/:id`   | Remove a sticker; saved pages keep the picture    |
 
 ### Data models
 

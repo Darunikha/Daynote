@@ -7,6 +7,7 @@ import { BRANDY, FEATURED_BACKGROUNDS, FLAMINGO, INK, KRAFT, OLIVE, PLUM, ROSE, 
 import { ElementContent } from './ElementView';
 import PageView, { pageBackground } from './PageView';
 import { createElement } from './model';
+import MyStickers from './MyStickers';
 import { STICKERS, STICKER_GROUPS, StickerArt } from './stickers';
 import { TEMPLATES, buildTemplate } from './templates';
 
@@ -83,7 +84,7 @@ export function TextPanel({ onAdd }) {
 export function StickerGrid({ onPick, selected = [], size = 56, columns = 'grid-cols-4', group }) {
   const groups = group ? STICKER_GROUPS.filter((g) => g.value === group) : STICKER_GROUPS;
   return groups.map((g) => (
-    <section key={g.value}>
+    <section key={g.value} className={group ? '' : 'mt-5'}>
       {!group && <Heading>{g.label}</Heading>}
       <div className={`grid gap-1 ${columns}`}>
         {STICKERS.filter((s) => s.group === g.value).map((s) => {
@@ -101,7 +102,21 @@ export function StickerGrid({ onPick, selected = [], size = 56, columns = 'grid-
   ));
 }
 
-export const stickerElement = (s, props) => createElement('sticker', { variant: s.value, w: s.w, h: s.h, ...props });
+/** Everything the sticker tool offers: the user's own, then the built-in ones. */
+export function StickerPanel({ onPick }) {
+  return (
+    <>
+      <section>
+        <Heading>My stickers</Heading>
+        <MyStickers onPick={onPick} />
+      </section>
+      <StickerGrid onPick={onPick} />
+    </>
+  );
+}
+
+export const stickerElement = (s, props) =>
+  createElement('sticker', { ...(s.src ? { variant: 'my-sticker', src: s.src } : { variant: s.value }), w: s.w, h: s.h, ...props });
 
 const TAPES = [
   { color: KRAFT }, { color: FLAMINGO }, { color: OLIVE }, { color: '#CBB9D3' },

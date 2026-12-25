@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PenLine } from 'lucide-react';
 import PasswordModal from '../components/PasswordModal';
 import { PageLoader } from '../components/Loading';
@@ -8,9 +8,9 @@ import journalService from '../services/journalService';
 import { getErrorMessage } from '../services/api';
 import { backupKey, clearBackup, readBackup } from '../scrapbook/backup';
 import { classicToPages } from '../scrapbook/convert';
-import { createElement, createPage, dropSpot } from '../scrapbook/model';
+import { createPage, dropSpot } from '../scrapbook/model';
 import PageView from '../scrapbook/PageView';
-import { TemplateGrid } from '../scrapbook/panels';
+import { TemplateGrid, stickerElement } from '../scrapbook/panels';
 import ScrapbookEditor from '../scrapbook/ScrapbookEditor';
 import { getSticker } from '../scrapbook/stickers';
 import { buildTemplate, isTemplate } from '../scrapbook/templates';
@@ -29,13 +29,13 @@ const metaFrom = (e = {}) => ({
   audioTranscript: e.audioTranscript || '',
 });
 
-/** A blank page with the stickers chosen on the Stickers page laid out on it. */
-const pageWithStickers = (names) => {
+/** A blank page with the stickers chosen on the Stickers page laid out on it. `own` are the uploaded ones. */
+const pageWithStickers = (names, own = []) => {
   const elements = [];
   names
-    .map(getSticker)
+    .map((name) => getSticker(name) || own.find((s) => s.value === name))
     .filter(Boolean)
-    .forEach((s, i) => elements.push(createElement('sticker', { variant: s.value, w: s.w, h: s.h, ...dropSpot(i, s.w, s.h), x: 90 + (i % 6) * 180, y: 90 + Math.floor(i / 6) * 180 })));
+    .forEach((s, i) => elements.push(stickerElement(s, { ...dropSpot(i, s.w, s.h), x: 90 + (i % 6) * 180, y: 90 + Math.floor(i / 6) * 180 })));
   return createPage('warm-cream', elements);
 };
 
@@ -172,14 +172,15 @@ export default function EntryEditor() {
   // A layout or a set of stickers in the address starts the canvas directly.
   const template = params.get('template');
   const stickers = params.get('stickers');
+  const { state: passed } = useLocation();
   useEffect(() => {
     if (id || (!isTemplate(template) && !stickers)) {
       if (!id) setSession((s) => (s?.key?.startsWith('new') ? null : s));
       return;
     }
-    const page = stickers ? pageWithStickers(stickers.split(',').slice(0, 24)) : buildTemplate(template, `${date}T12:00`);
+    const page = stickers ? pageWithStickers(stickers.split(',').slice(0, 24), passed?.stickers) : buildTemplate(template, `${date}T12:00`);
     setSession({ key: `new-${page.id}`, pages: [page], meta: metaFrom({ date: `${date}T12:00` }), dirty: Boolean(stickers) });
-  }, [id, template, stickers, date]);
+  }, [id, template, stickers, passed, date]);
 
   const unlock = async (value) => {
     setPassword({ busy: true, error: '' });

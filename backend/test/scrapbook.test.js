@@ -75,3 +75,11 @@ test('image type comes from the bytes, and SVG is refused', () => {
   assert.equal(sniffImageType(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(12)])), 'image/png');
   assert.equal(sniffImageType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">')), null);
 });
+
+test('an uploaded sticker keeps its picture, and only a safe one', () => {
+  const mine = first({ type: 'sticker', variant: 'my-sticker', src: FILE });
+  assert.equal(mine.src, FILE);
+  assert.equal(first({ type: 'sticker', variant: 'my-sticker', src: 'javascript:alert(1)' }).src, undefined);
+  assert.equal(first({ type: 'tape', src: FILE }).src, undefined);
+  assert.deepEqual(scrapbookFiles({ scrapbook: { pages: [{ elements: [mine] }] } }), ['a'.repeat(48)]);
+});
