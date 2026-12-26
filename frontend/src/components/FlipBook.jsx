@@ -55,20 +55,29 @@ function bendPose(pageW, angle, base) {
   return out;
 }
 
-/** Writes a leaf's pose onto its strips. Touches only the DOM, so it is cheap to call every frame. */
+/** The CSS for each strip at a pose: its position and angle, and how much shade it gets. */
+function poseFor(pageW, angle, base) {
+  return bendPose(pageW, angle, base).map(({ x, z, a }) => ({
+    transform: `translate3d(${x}px, 0, ${z}px) rotateY(${a}deg)`,
+    // Strips tilted away from the light are a little darker, so the curl reads as a curve.
+    opacity: String(0.16 * Math.abs(Math.sin((a * Math.PI) / 180))),
+  }));
+}
+
+/** Writes a leaf's pose onto its strips. Used for dragging, where the pointer sets the pose. */
 function applyBend(handle, pageW, angle, base) {
   if (!handle || !pageW) return;
-  const pose = bendPose(pageW, angle, base);
+  const pose = poseFor(pageW, angle, base);
   handle.strips.forEach(({ el, shades }, k) => {
-    const { x, z, a } = pose[k];
-    el.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${a}deg)`;
-    // Strips tilted away from the light are a little darker, so the curl reads as a curve.
-    const opacity = String(0.16 * Math.abs(Math.sin((a * Math.PI) / 180)));
+    el.style.transform = pose[k].transform;
     shades.forEach((shade) => {
-      shade.style.opacity = opacity;
+      shade.style.opacity = pose[k].opacity;
     });
   });
 }
+
+/** Samples of an eased turn, as poses. The browser plays these back itself, so the turn does not wait on JavaScript. */
+const SAMPLES = 16;
 
 /** Darkens the part of a page that sits in the gutter, where the paper bends into the spine. */
 const Gutter = ({ side }) => (
@@ -158,7 +167,7 @@ const BentLeaf = memo(function BentLeaf({ entry, index, pageW, register }) {
         <div
           key={k}
           data-strip
-          className="absolute inset-y-0 left-0 origin-left [transform-style:preserve-3d]"
+          className="absolute inset-y-0 left-0 origin-left [transform-style:preserve-3d] will-change-transform"
           style={{ width: ds + 0.6 }}
         >
           {/* Front: this strip's slice of the right-hand page. */}
@@ -211,7 +220,10 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
   const angleNow = useRef(0); // the moving leaf's free-edge angle
   const centreTimer = useRef(0);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    clearTimeout(frame.current);
+  }, []);
 
   // Measure the page width now and on resize.
   useLayoutEffect(() => {
@@ -271,12 +283,48 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     if (m) applyBend(handles.current[m.leaf], pageWRef.current, angle, m.base);
   };
 
-  /** Eases a leaf from one angle to another over GLIDE_MS, ending with it at rest. */
+  /**
+   * Turns a leaf from one angle to another over GLIDE_MS, ending flat at rest.
+   * A ready leaf is animated by the browser through the Web Animations API, so
+   * the motion runs without JavaScript on each frame. Otherwise it is stepped by hand.
+   */
   const glide = (leaf, from, to, base, goalTurned) => {
     cancelAnimationFrame(frame.current);
-    mover.current = { leaf, base };
+    clearTimeout(frame.current);
     const ready = handles.current[leaf];
     if (ready) ready.wrap.style.zIndex = String(stackOf(leaf, goalTurned, count));
+    const pw = pageWRef.current;
+
+    if (ready && pw && ready.strips[0].el.animate) {
+      // The last sample is the page lying flat at rest, so the bend does not stay behind.
+      const poses = Array.from({ length: SAMPLES + 1 }, (_, s) =>
+        s === SAMPLES ? poseFor(pw, to, to) : poseFor(pw, from + (to - from) * easeInOut(s / SAMPLES), base)
+      );
+      const end = poses[SAMPLES];
+      ready.strips.forEach(({ el, shades }, k) => {
+        el.animate(
+          poses.map((p, s) => ({ transform: p[k].transform, offset: s / SAMPLES })),
+          { duration: GLIDE_MS, easing: 'linear' }
+        );
+        shades.forEach((shade) => {
+          shade.animate(
+            poses.map((p, s) => ({ opacity: p[k].opacity, offset: s / SAMPLES })),
+            { duration: GLIDE_MS, easing: 'linear' }
+          );
+        });
+        // The inline style already holds the final pose, so the page does not jump when the animation ends.
+        el.style.transform = end[k].transform;
+        shades.forEach((shade) => {
+          shade.style.opacity = end[k].opacity;
+        });
+      });
+      frame.current = setTimeout(() => {
+        frame.current = 0;
+      }, GLIDE_MS);
+      return;
+    }
+
+    mover.current = { leaf, base };
     angleNow.current = from;
     const start = performance.now();
     const step = (now) => {
