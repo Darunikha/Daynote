@@ -73,11 +73,18 @@ export default {
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
+        // Light crossing a page while it turns.
+        'page-sweep': {
+          '0%': { opacity: '0', transform: 'translateX(-60%)' },
+          '45%': { opacity: '1' },
+          '100%': { opacity: '0', transform: 'translateX(60%)' },
+        },
       },
       animation: {
         'fade-up': 'fade-up 0.35s ease-out both',
         'fade-in': 'fade-in 0.25s ease-out both',
         'slide-in-right': 'slide-in-right 0.28s ease-out both',
+        'page-sweep': 'page-sweep 900ms ease-in-out both',
       },
     },
   },
