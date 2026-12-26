@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getMood } from '../utils/moods';
 import { excerpt, formatDate, toParagraphs } from '../utils/format';
@@ -9,9 +9,15 @@ const GLIDE_MS = 560;
 /** Movement under this many pixels is a click, not a drag. */
 const DRAG_SLOP = 6;
 /** A turning page is cut into this many strips, so it can bend. */
-const STRIPS = 24;
+const STRIPS = 20;
 /** How sharply the page bends: near the spine it stays flat, towards the free edge it curls. */
 const BEND_POWER = 2.2;
+/**
+ * Leaves within this many of the current page are kept as strips, ready to turn.
+ * Building the strips takes a moment, so they are made while the book is at rest,
+ * and a turn only has to move them.
+ */
+const READY = 3;
 
 // Cream paper: a base colour, a soft warm wash, and the fine fibre texture.
 const PAPER = {
@@ -23,16 +29,18 @@ const SHADOW = '0 0 18px -6px rgba(70,45,30,0.25)';
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** Where a leaf rests: flat on the right when unturned (0), flat on the left once turned (-180). */
 const restAngle = (leaf, turned) => (leaf < turned ? -180 : 0);
+/** Stacking: unturned leaves stack with the first on top; turned ones stack above them, the latest on top. */
+const stackOf = (leaf, turned, count) => (leaf < turned ? count + leaf + 1 : count - leaf);
 
 /**
  * Where each strip of a bent page sits and how it is angled. Each strip starts
  * where the last one ended and is angled a little more, so the sheet curves.
- * `base` is the angle the hinge side rests at (0 for a right-hand page, -180
- * for a left-hand one) and `angle` is where the free edge is. Positions are in
- * px from the spine.
+ * `base` is the angle the hinge side rests at, and `angle` is where the free
+ * edge is. Positions are in px from the spine.
  */
-function bendStrips(pageW, angle, base) {
+function bendPose(pageW, angle, base) {
   const out = [];
   const ds = pageW / STRIPS;
   let x = 0;
@@ -47,14 +55,11 @@ function bendStrips(pageW, angle, base) {
   return out;
 }
 
-/**
- * Writes a bent page's angles straight onto its strips. This runs every frame
- * of a turn, so it touches only the DOM and does no React work.
- */
+/** Writes a leaf's pose onto its strips. Touches only the DOM, so it is cheap to call every frame. */
 function applyBend(handle, pageW, angle, base) {
   if (!handle || !pageW) return;
-  const pose = bendStrips(pageW, angle, base);
-  handle.forEach(({ el, shades }, k) => {
+  const pose = bendPose(pageW, angle, base);
+  handle.strips.forEach(({ el, shades }, k) => {
     const { x, z, a } = pose[k];
     el.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${a}deg)`;
     // Strips tilted away from the light are a little darker, so the curl reads as a curve.
@@ -124,7 +129,7 @@ function PageBack({ entry }) {
   );
 }
 
-/** A leaf lying flat: on the right when unturned, on the left once turned. */
+/** A leaf lying flat, as a single sheet. Used for the pages that are not about to turn. */
 const Leaf = memo(function Leaf({ entry, index, flipped, zIndex }) {
   return (
     <div
@@ -142,13 +147,13 @@ const Leaf = memo(function Leaf({ entry, index, flipped, zIndex }) {
 });
 
 /**
- * A leaf in motion, cut into strips so it can bend. Its contents are rendered
- * once here; the strips are then posed by `applyBend` without re-rendering.
+ * A leaf cut into strips so it can bend. The contents are rendered once, when
+ * the leaf becomes ready; after that its pose is changed directly on the strips.
  */
-const BentLeaf = memo(function BentLeaf({ entry, index, pageW, zIndex, onMount }) {
+const BentLeaf = memo(function BentLeaf({ entry, index, pageW, register }) {
   const ds = pageW / STRIPS;
   return (
-    <div ref={onMount} className="absolute inset-y-0 left-1/2 w-1/2 origin-left [transform-style:preserve-3d]" style={{ zIndex }}>
+    <div ref={register} className="absolute inset-y-0 left-1/2 w-1/2 origin-left [transform-style:preserve-3d]">
       {Array.from({ length: STRIPS }, (_, k) => (
         <div
           key={k}
@@ -187,55 +192,91 @@ const BentLeaf = memo(function BentLeaf({ entry, index, pageW, zIndex, onMount }
  */
 export default function FlipBook({ title, entries, emptyText = 'Nothing written this month yet.' }) {
   const [turned, setTurned] = useState(0);
-  // The leaf in motion and the page width it was cut for. Null when the book is at rest.
-  const [motion, setMotion] = useState(null);
+  // The page the book is centred on, which lags a little behind `turned` so the
+  // ready strips are built in quiet moments rather than during a turn.
+  const [centre, setCentre] = useState(0);
+  const [pageW, setPageW] = useState(0);
   const count = entries.length;
   const shellRef = useRef(null);
+  const turnedRef = useRef(0);
+  turnedRef.current = turned;
+  const pageWRef = useRef(0);
+  pageWRef.current = pageW;
+  const handles = useRef({}); // leaf index -> { wrap, strips } for each leaf that is ready
+  const refs = useRef({}); // leaf index -> its stable ref callback
   const press = useRef(null); // pointer is down: { x, dir, leaf, active, left, half }
   const moved = useRef(false); // a drag just happened, so the click that follows is ignored
   const frame = useRef(0); // requestAnimationFrame id of the turn in progress; 0 when idle
-  const angleNow = useRef(0); // the moving leaf's free-edge angle, read by the handlers
-  const baseNow = useRef(0); // the moving leaf's hinge-side angle
-  const pageWNow = useRef(0); // the page width the moving leaf was cut for
-  const bendHandle = useRef(null); // the moving leaf's strips and their shading, once rendered
+  const mover = useRef(null); // the leaf being turned: { leaf, base }
+  const angleNow = useRef(0); // the moving leaf's free-edge angle
+  const centreTimer = useRef(0);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  // Called when the moving leaf's strips are in the DOM, and again with null when they go.
-  const bendRef = useCallback((el) => {
-    if (!el) {
-      bendHandle.current = null;
-      return;
-    }
-    bendHandle.current = Array.from(el.children).map((strip) => ({
-      el: strip,
-      shades: Array.from(strip.querySelectorAll('[data-shade]')),
-    }));
-    applyBend(bendHandle.current, pageWNow.current, angleNow.current, baseNow.current);
+  // Measure the page width now and on resize.
+  useLayoutEffect(() => {
+    const measure = () => setPageW(shellRef.current.clientWidth / 2);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, []);
 
-  /** Starts a leaf moving: it is rendered as strips from here until the turn ends. */
-  const beginMotion = (leaf, base) => {
-    baseNow.current = base;
-    pageWNow.current = shellRef.current.clientWidth / 2;
-    setMotion({ leaf, pageW: pageWNow.current });
+  // Let the centre follow the page, but no more often than every quarter second.
+  useEffect(() => {
+    if (centreTimer.current) return;
+    centreTimer.current = setTimeout(() => {
+      centreTimer.current = 0;
+      setCentre(turnedRef.current);
+    }, 250);
+  }, [turned]);
+
+  /** Poses a leaf flat at rest, wherever it currently lies. */
+  const poseRest = (leaf) => {
+    const a = restAngle(leaf, turnedRef.current);
+    applyBend(handles.current[leaf], pageWRef.current, a, a);
   };
 
-  /** Moves the leaf in motion to `angle`. Writes to the DOM only. */
+  // A ready leaf's ref callback: it keeps its strips and stacking, and starts at rest.
+  const registerFor = (leaf) => {
+    if (!refs.current[leaf]) {
+      refs.current[leaf] = (wrap) => {
+        if (!wrap) {
+          delete handles.current[leaf];
+          return;
+        }
+        handles.current[leaf] = {
+          wrap,
+          strips: Array.from(wrap.querySelectorAll('[data-strip]')).map((strip) => ({
+            el: strip,
+            shades: Array.from(strip.querySelectorAll('[data-shade]')),
+          })),
+        };
+        wrap.style.zIndex = String(stackOf(leaf, turnedRef.current, count));
+        poseRest(leaf);
+      };
+    }
+    return refs.current[leaf];
+  };
+
+  // Re-pose ready leaves when the page size changes.
+  useLayoutEffect(() => {
+    if (frame.current) return;
+    Object.keys(handles.current).forEach((leaf) => poseRest(Number(leaf)));
+  }, [pageW]);
+
+  /** Moves the leaf being turned to `angle`. Writes to the DOM only. */
   const showAt = (angle) => {
     angleNow.current = angle;
-    applyBend(bendHandle.current, pageWNow.current, angle, baseNow.current);
+    const m = mover.current;
+    if (m) applyBend(handles.current[m.leaf], pageWRef.current, angle, m.base);
   };
 
-  const endMotion = () => {
-    frame.current = 0;
-    setMotion(null);
-  };
-
-  /** Eases a leaf from one angle to another over GLIDE_MS. */
-  const glide = (leaf, from, to, base) => {
+  /** Eases a leaf from one angle to another over GLIDE_MS, ending with it at rest. */
+  const glide = (leaf, from, to, base, goalTurned) => {
     cancelAnimationFrame(frame.current);
-    beginMotion(leaf, base);
+    mover.current = { leaf, base };
+    const ready = handles.current[leaf];
+    if (ready) ready.wrap.style.zIndex = String(stackOf(leaf, goalTurned, count));
     angleNow.current = from;
     const start = performance.now();
     const step = (now) => {
@@ -244,7 +285,10 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
       if (t < 1) {
         frame.current = requestAnimationFrame(step);
       } else {
-        endMotion();
+        // Lay the page flat at its resting angle, so the bend does not stay behind.
+        applyBend(handles.current[leaf], pageWRef.current, to, to);
+        frame.current = 0;
+        mover.current = null;
       }
     };
     frame.current = requestAnimationFrame(step);
@@ -258,7 +302,7 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     const forward = goal > turned;
     const leaf = forward ? turned : goal;
     setTurned(goal);
-    glide(leaf, restAngle(leaf, turned), restAngle(leaf, goal), forward ? 0 : -180);
+    glide(leaf, restAngle(leaf, turned), restAngle(leaf, goal), forward ? 0 : -180, goal);
   };
   const next = () => turnTo(turned + 1);
   const prev = () => turnTo(turned - 1);
@@ -294,13 +338,14 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
   const onPointerMove = (e) => {
     const p = press.current;
     if (!p) return;
+    const base = p.dir > 0 ? 0 : -180;
     if (!p.active) {
       if (Math.abs(e.clientX - p.x) < DRAG_SLOP) return;
       // Only now does it count as a drag: capture the pointer so it can leave the book.
       p.active = true;
       moved.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);
-      beginMotion(p.leaf, p.dir > 0 ? 0 : -180);
+      mover.current = { leaf: p.leaf, base };
     }
     // The free edge sits under the cursor: its angle depends only on where the cursor is from the spine.
     const fromSpine = e.clientX - (p.left + p.half);
@@ -318,9 +363,9 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     if (commit) {
       const goal = turned + p.dir;
       setTurned(goal);
-      glide(p.leaf, angle, restAngle(p.leaf, goal), base);
+      glide(p.leaf, angle, restAngle(p.leaf, goal), base, goal);
     } else {
-      glide(p.leaf, angle, restAngle(p.leaf, turned), base);
+      glide(p.leaf, angle, restAngle(p.leaf, turned), base, turned);
     }
   };
 
@@ -378,14 +423,10 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
 
           {entries.map((entry, i) => {
             const flipped = i < turned;
-            // Leaves not yet turned stack with the first on top. Turned leaves stack
-            // above them, the latest on top, so a page in motion is never hidden.
-            const zIndex = flipped ? count + i + 1 : count - i;
-            return motion && motion.leaf === i ? (
-              <BentLeaf key={entry._id} entry={entry} index={i} pageW={motion.pageW} zIndex={zIndex} onMount={bendRef} />
-            ) : (
-              <Leaf key={entry._id} entry={entry} index={i} flipped={flipped} zIndex={zIndex} />
-            );
+            if (Math.abs(i - centre) <= READY) {
+              return <BentLeaf key={entry._id} entry={entry} index={i} pageW={pageW} register={registerFor(i)} />;
+            }
+            return <Leaf key={entry._id} entry={entry} index={i} flipped={flipped} zIndex={stackOf(i, turned, count)} />;
           })}
 
           {/* The spine: the pages curve into the binding. */}
