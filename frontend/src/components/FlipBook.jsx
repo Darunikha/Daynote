@@ -6,8 +6,6 @@ import { PAPER_GRAIN } from '../scrapbook/surfaces';
 
 /** How long a page takes to finish turning once let go. */
 const TURN_MS = 900;
-/** Past this share of the way across, a released page turns; before it, it settles back. */
-const COMMIT_AT = 0.35;
 /** Movement under this many pixels is a click, not a drag. */
 const DRAG_SLOP = 6;
 
@@ -18,7 +16,7 @@ const PAPER = {
 };
 const INK = '#4A3840';
 
-const clamp01 = (n) => Math.min(1, Math.max(0, n));
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 /** Darkens the part of a page that sits in the gutter, where the paper bends into the spine. */
 const Gutter = ({ side }) => (
@@ -93,7 +91,7 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     // Pressing the right page pulls it forward; pressing the left page pulls it back.
     const dir = onRight ? (turned < count ? 1 : 0) : turned > 0 ? -1 : 0;
     if (!dir) return;
-    press.current = { x: e.clientX, dir, leaf: dir > 0 ? turned : turned - 1, half };
+    press.current = { x: e.clientX, dir, leaf: dir > 0 ? turned : turned - 1 };
   };
 
   const onPointerMove = (e) => {
@@ -104,18 +102,22 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
       // Only now does it count as a drag: capture the pointer so it can leave the book.
       moved.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);
-      setDrag({ leaf: p.leaf, dir: p.dir, p: 0 });
     }
-    // Distance pulled, as a share of one page: forward means dragging left, back means dragging right.
-    const pulled = p.dir > 0 ? (p.x - e.clientX) / p.half : (e.clientX - p.x) / p.half;
-    setDrag((d) => (d ? { ...d, p: clamp01(pulled) } : d));
+    // The page's free edge sits under the cursor, so its angle depends only on
+    // where the cursor is relative to the spine. The paper moves with the hand.
+    const box = e.currentTarget.getBoundingClientRect();
+    const half = box.width / 2;
+    const fromSpine = e.clientX - (box.left + half);
+    const angle = -(Math.acos(clamp(fromSpine / half, -1, 1)) * 180) / Math.PI;
+    setDrag({ leaf: p.leaf, dir: p.dir, angle });
   };
 
   const release = (cancelled) => {
     const p = press.current;
     press.current = null;
     if (!drag || !p) return;
-    const turnIt = !cancelled && drag.p > COMMIT_AT;
+    // Past the spine the page has turned over: let go there and the turn completes.
+    const turnIt = !cancelled && (drag.dir > 0 ? drag.angle < -90 : drag.angle > -90);
     if (turnIt) settle(turned + drag.dir, drag.leaf);
     setDrag(null);
   };
@@ -186,9 +188,7 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
             const flipped = i < turned;
             const dragging = drag && drag.leaf === i;
             // While dragged, the leaf follows the pointer; otherwise it rests flat or turned.
-            const angle = dragging
-              ? drag.dir > 0 ? -180 * drag.p : -180 + 180 * drag.p
-              : flipped ? -180 : 0;
+            const angle = dragging ? drag.angle : flipped ? -180 : 0;
             // A page bent past flat catches less light: shade it as it turns through the middle.
             const shade = dragging ? 0.35 * Math.abs(Math.sin((angle * Math.PI) / 180)) : 0;
             const shading = dragging ? (
