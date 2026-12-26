@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
+  BookMarked,
   BookOpen,
   CalendarDays,
   ChevronDown,
@@ -23,6 +24,7 @@ import { useTheme } from '../context/ThemeContext';
 export const NAV_ITEMS = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/journal', label: 'My Journal', icon: BookOpen },
+  { to: '/book', label: 'Flip-through Book', icon: BookMarked },
   { to: '/mood', label: 'Mood Tracker', icon: Smile },
   { to: '/stickers', label: 'Stickers', icon: Sticker },
   { to: '/settings', label: 'Settings', icon: Settings },

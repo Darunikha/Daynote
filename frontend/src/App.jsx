@@ -16,6 +16,7 @@ import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import MyJournal from './pages/MyJournal';
 import Stickers from './pages/Stickers';
+import Book from './pages/Book';
 import JournalView from './pages/JournalView';
 import CalendarPage from './pages/CalendarPage';
 import MoodTracker from './pages/MoodTracker';
@@ -89,6 +90,7 @@ export default function App() {
               <Route path="/journal/new" element={<EntryEditor />} />
               <Route path="/journal/:id" element={<JournalView />} />
               <Route path="/journal/:id/edit" element={<EntryEditor />} />
+              <Route path="/book" element={<Book />} />
               <Route path="/stickers" element={<Stickers />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/mood" element={<MoodTracker />} />
