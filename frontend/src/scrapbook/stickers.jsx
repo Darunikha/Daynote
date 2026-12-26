@@ -264,6 +264,28 @@ const DRAWN = [
   drawn('button', 'Button', 'paper', Button, 48, 48, FLAMINGO),
 ];
 
+// --- Letters: A to Z on little paper tiles --------------------------------
+
+const Letter = ({ letter, color }) => (
+  <Svg box="0 0 60 60">
+    <rect x="3" y="3" width="54" height="54" rx="11" fill="#FFFDF8" stroke={color} strokeWidth="2.2" />
+    <text x="30" y="41" textAnchor="middle" fontSize="34" fontWeight="600" fontFamily='"Fraunces", Georgia, serif' fill={color} stroke="none">
+      {letter}
+    </text>
+  </Svg>
+);
+
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => ({
+  value: `letter-${letter}`,
+  label: `Letter ${letter}`,
+  group: 'letters',
+  Art: ({ color }) => <Letter letter={letter} color={color} />,
+  w: 60,
+  h: 60,
+  color: PLUM,
+  tint: true,
+}));
+
 const CHARM_GROUP = {
   'tiny-flower': 'flowers',
   'pressed-flower': 'flowers',
@@ -278,6 +300,7 @@ const CHARM_GROUP = {
 
 export const STICKERS = [
   ...DRAWN,
+  ...LETTERS,
   ...DECORATIONS.filter((d) => d.Charm).map((d) => ({
     value: d.value,
     label: d.label,
@@ -300,6 +323,7 @@ export const STICKER_GROUPS = [
   { value: 'flowers', label: 'Flowers' },
   { value: 'doodles', label: 'Hearts, stars & doodles' },
   { value: 'paper', label: 'Stamps, clips & labels' },
+  { value: 'letters', label: 'Letters' },
   { value: 'little-things', label: 'Little things' },
   { value: 'moods', label: 'Moods' },
 ];

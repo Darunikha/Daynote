@@ -64,6 +64,9 @@ export const FRAMES = [
   { value: 'torn', label: 'Torn edge' },
   { value: 'stamp', label: 'Stamp' },
   { value: 'corners', label: 'Photo corners' },
+  { value: 'heart', label: 'Heart' },
+  { value: 'circle', label: 'Circle' },
+  { value: 'film', label: 'Film strip' },
   { value: 'plain', label: 'No frame' },
 ];
 

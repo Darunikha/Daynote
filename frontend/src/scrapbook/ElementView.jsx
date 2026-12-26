@@ -131,6 +131,32 @@ function ImageContent({ el, mode }) {
           <div className="absolute inset-0 p-[14px]" style={{ backgroundColor: '#FFFBF3', clipPath: `path("${silhouette('stamp', w, h, el.id)}")` }}>{photo()}</div>
         </div>
       );
+    case 'heart':
+    case 'circle': {
+      // The photo sits in a cut-out of the shape, with a cream rim around it.
+      const iw = w * 0.9;
+      const ih = h * 0.9;
+      return (
+        <div className="absolute inset-0" style={{ filter: 'drop-shadow(0 3px 5px rgba(92,64,51,.28))' }}>
+          <div className="absolute inset-0" style={{ backgroundColor: '#FFFDF9', clipPath: `path("${silhouette(el.variant, w, h, el.id)}")` }} />
+          <div className="absolute" style={{ left: w * 0.05, top: h * 0.05, width: iw, height: ih, clipPath: `path("${silhouette(el.variant, iw, ih, `${el.id}i`)}")` }}>
+            {photo()}
+          </div>
+        </div>
+      );
+    }
+    case 'film': {
+      // A strip of film: sprocket holes down both long sides, the photo between.
+      const side = Math.max(12, Math.min(w, h) * 0.13);
+      const holes = { backgroundImage: 'radial-gradient(circle, #F4EDE6 0 2.6px, transparent 3.2px)', backgroundSize: '100% 18px' };
+      return (
+        <div className="absolute inset-0" style={{ backgroundColor: '#2E2724', boxShadow: PRINT_SHADOW }}>
+          <span className="absolute inset-y-0 left-0" style={{ width: side, ...holes }} />
+          <span className="absolute inset-y-0 right-0" style={{ width: side, ...holes }} />
+          <div className="absolute" style={{ left: side + 4, right: side + 4, top: 8, bottom: 8 }}>{photo()}</div>
+        </div>
+      );
+    }
     case 'corners': {
       const c = Math.min(34, w / 5, h / 5);
       return (

@@ -123,6 +123,7 @@ const TAPES = [
   { color: KRAFT }, { color: FLAMINGO }, { color: OLIVE }, { color: '#CBB9D3' },
   { color: FLAMINGO, pattern: 'gingham' }, { color: OLIVE, pattern: 'gingham' }, { color: '#B9A7C6', pattern: 'gingham' }, { color: BRANDY, pattern: 'gingham' },
   { color: FLAMINGO, pattern: 'stripe' }, { color: KRAFT, pattern: 'stripe' }, { color: FLAMINGO, pattern: 'dot' }, { color: ROSE, pattern: 'floral' },
+  { color: FLAMINGO, pattern: 'chevron' }, { color: OLIVE, pattern: 'checker' }, { color: '#B9A7C6', pattern: 'diagonal' }, { color: BRANDY, pattern: 'stars' },
 ];
 const SCRAPS = [
   { color: SAND }, { color: FLAMINGO }, { color: VANILLA, pattern: 'lined' }, { color: '#E3D0AC' },

@@ -98,6 +98,13 @@ export const silhouette = (shape, w, h, seed, inset = 0) => {
       const r = Math.min(w, h) / 2;
       return `M${f(r)} 0H${f(w - r)}A${f(r)} ${f(r)} 0 0 1 ${f(w - r)} ${f(h)}H${f(r)}A${f(r)} ${f(r)} 0 0 1 ${f(r)} 0Z`;
     }
+    case 'heart': {
+      // A heart drawn in unit coordinates, then stretched to the box.
+      const p = (x, y) => `${f(x * w)} ${f(y * h)}`;
+      return `M${p(0.5, 0.92)}C${p(0.18, 0.68)} ${p(0.02, 0.5)} ${p(0.02, 0.3)}C${p(0.02, 0.14)} ${p(0.14, 0.04)} ${p(0.28, 0.04)}C${p(0.38, 0.04)} ${p(0.46, 0.1)} ${p(0.5, 0.2)}C${p(0.54, 0.1)} ${p(0.62, 0.04)} ${p(0.72, 0.04)}C${p(0.86, 0.04)} ${p(0.98, 0.14)} ${p(0.98, 0.3)}C${p(0.98, 0.5)} ${p(0.82, 0.68)} ${p(0.5, 0.92)}Z`;
+    }
+    case 'circle':
+      return `M0 ${f(h / 2)}a${f(w / 2)} ${f(h / 2)} 0 1 0 ${f(w)} 0a${f(w / 2)} ${f(h / 2)} 0 1 0 ${f(-w)} 0Z`;
     case 'zigzag': {
       // Washi tape: clean long edges, pinked ends.
       const n = Math.max(3, Math.round(h / 7));
@@ -141,6 +148,10 @@ export const PATTERNS = [
   { value: 'lined', label: 'Lined' },
   { value: 'grid', label: 'Grid' },
   { value: 'floral', label: 'Floral' },
+  { value: 'chevron', label: 'Chevron' },
+  { value: 'checker', label: 'Checks' },
+  { value: 'diagonal', label: 'Diagonal' },
+  { value: 'stars', label: 'Stars' },
 ];
 
 export const patternStyle = (pattern, color = '#F1E4D3') => {
@@ -188,6 +199,30 @@ export const patternStyle = (pattern, color = '#F1E4D3') => {
                   .join('')}</g><circle r="1.8" fill="#F4DDB0"/><path d="M7 6q5 0 6 5" fill="none" stroke="#8A9A7B"/></g>`
             )
             .join('')
+        ),
+      };
+    case 'chevron':
+      return {
+        backgroundColor: '#FFFAF5',
+        backgroundImage: svgTile(20, `<path d="M1 13L10 4L19 13" fill="none" stroke="${color}" stroke-width="3.2" stroke-linejoin="round"/>`),
+      };
+    case 'checker':
+      return {
+        backgroundColor: '#FFFAF5',
+        backgroundImage: `conic-gradient(${tint(color, 0.5)} 25%, transparent 0 50%, ${tint(color, 0.5)} 0 75%, transparent 0)`,
+        backgroundSize: '22px 22px',
+      };
+    case 'diagonal':
+      return {
+        backgroundColor: color,
+        backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,253,250,0.6) 0 6px, transparent 6px 14px)',
+      };
+    case 'stars':
+      return {
+        backgroundColor: '#FFFAF5',
+        backgroundImage: svgTile(
+          30,
+          `<path d="M15 5L17.6 12.2L25.2 12.4L19.2 17L21.4 24.4L15 20L8.6 24.4L10.8 17L4.8 12.4L12.4 12.2Z" fill="${color}"/>`
         ),
       };
     default:
