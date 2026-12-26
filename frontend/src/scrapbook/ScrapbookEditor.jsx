@@ -227,7 +227,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
   };
 
   // --- Saving --------------------------------------------------------------
-  const save = async (asDraft = false) => {
+  const save = async (asDraft = false, { silent = false } = {}) => {
     if (saving) return;
     setSaving(true);
     const snapshot = { pages, meta };
@@ -248,7 +248,7 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
       setIsLocked(Boolean(res.data.entry.isLocked));
       clearBackup(storageKey);
       setRestorable(null);
-      toast.success(asDraft ? 'Draft saved' : 'Saved to your journal');
+      if (!silent) toast.success(asDraft ? 'Draft saved' : 'Saved to your journal');
       if (!entryId) onCreated(res.data.entry._id);
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -256,6 +256,17 @@ export default function ScrapbookEditor({ entryId, initialPages, initialMeta, st
       setSaving(false);
     }
   };
+
+  // Autosave: for an existing entry, save to the account a moment after the last
+  // change. New entries and locked entries (or ones with a password being set)
+  // still wait for Save, so nothing is created or exposed without a decision.
+  // Autosave runs on edits only, so a failed save is not retried in a loop.
+  useEffect(() => {
+    if (!entryId || !dirty || saving || isLocked || lockPassword || restorable) return undefined;
+    const timer = setTimeout(() => save(Boolean(meta.isDraft), { silent: true }), 2000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages, meta]);
 
   // Keep a copy on this device while there is unsaved work. Never for a locked
   // entry (it would sit there readable), and never the voice note (too large).
