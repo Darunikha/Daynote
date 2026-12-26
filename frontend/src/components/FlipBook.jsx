@@ -4,8 +4,12 @@ import { getMood } from '../utils/moods';
 import { excerpt, formatDate, toParagraphs } from '../utils/format';
 import { PAPER_GRAIN } from '../scrapbook/surfaces';
 
-/** How long one page takes to turn. Keep in step with the duration classes below. */
+/** How long a page takes to finish turning once let go. */
 const TURN_MS = 900;
+/** Past this share of the way across, a released page turns; before it, it settles back. */
+const COMMIT_AT = 0.35;
+/** Movement under this many pixels is a click, not a drag. */
+const DRAG_SLOP = 6;
 
 // Cream paper: a base colour, a soft warm wash, and the fine fibre texture.
 const PAPER = {
@@ -13,6 +17,8 @@ const PAPER = {
   backgroundImage: `${PAPER_GRAIN}, radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.55), transparent 60%)`,
 };
 const INK = '#4A3840';
+
+const clamp01 = (n) => Math.min(1, Math.max(0, n));
 
 /** Darkens the part of a page that sits in the gutter, where the paper bends into the spine. */
 const Gutter = ({ side }) => (
@@ -32,15 +38,21 @@ const Gutter = ({ side }) => (
  * A book of journal entries. Each entry is one leaf of paper: its front is the
  * right-hand page (the entry itself), its back is the left-hand page (the date
  * and mood). Turning a leaf lifts it off the right side and lays it on the left.
+ *
+ * A page can be turned by clicking it, or by pressing on it and dragging: the
+ * page follows the cursor, and letting go turns it only if it was pulled far
+ * enough, otherwise it settles back where it was.
  */
 export default function FlipBook({ title, entries, emptyText = 'Nothing written this month yet.' }) {
   const [turned, setTurned] = useState(0);
-  // Which leaf is mid-turn, and a counter so the light sweep restarts on each turn.
+  // Which leaf is mid-turn after a commit, and a counter so the light sweep restarts each time.
   const [turning, setTurning] = useState({ index: -1, id: 0 });
+  // The page currently being dragged: which leaf, which way, and how far (0 to 1).
+  const [drag, setDrag] = useState(null);
   const count = entries.length;
   const shellRef = useRef(null);
-  const swiped = useRef(false);
-  const touchX = useRef(null);
+  const press = useRef(null); // pointer down, before it has become a drag
+  const moved = useRef(false); // true once a press has become a drag, so the click that follows is ignored
 
   useEffect(() => {
     if (turning.index < 0) return undefined;
@@ -48,26 +60,25 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     return () => clearTimeout(timer);
   }, [turning.id, turning.index]);
 
-  const go = (next) => {
-    const target = Math.min(count, Math.max(0, next));
-    if (target === turned) return;
-    // Forward turns the leaf at `turned`; backward turns the leaf before it.
-    const leaf = target > turned ? turned : target;
+  /** Moves the book to `target` pages turned, animating the leaf that crosses. */
+  const settle = (target, leaf) => {
+    const goal = Math.min(count, Math.max(0, target));
+    if (goal === turned) return;
     setTurning((t) => ({ index: leaf, id: t.id + 1 }));
-    setTurned(target);
+    setTurned(goal);
   };
-  const next = () => go(turned + 1);
-  const prev = () => go(turned - 1);
+  const next = () => settle(turned + 1, turned);
+  const prev = () => settle(turned - 1, turned - 1);
 
   const onKeyDown = (e) => {
     if (e.key === 'ArrowRight') next();
     if (e.key === 'ArrowLeft') prev();
   };
 
-  // Clicking the right page turns forward, clicking the left page turns back.
+  // A click on the right page turns forward, on the left page turns back.
   const onClick = (e) => {
-    if (swiped.current) {
-      swiped.current = false;
+    if (moved.current) {
+      moved.current = false;
       return;
     }
     const box = shellRef.current.getBoundingClientRect();
@@ -75,18 +86,38 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
     else prev();
   };
 
-  // A swipe turns one page in the direction of the finger.
-  const onTouchStart = (e) => {
-    touchX.current = e.touches[0].clientX;
+  const onPointerDown = (e) => {
+    const box = shellRef.current.getBoundingClientRect();
+    const half = box.width / 2;
+    const onRight = e.clientX - box.left > half;
+    // Pressing the right page pulls it forward; pressing the left page pulls it back.
+    const dir = onRight ? (turned < count ? 1 : 0) : turned > 0 ? -1 : 0;
+    if (!dir) return;
+    press.current = { x: e.clientX, dir, leaf: dir > 0 ? turned : turned - 1, half };
   };
-  const onTouchEnd = (e) => {
-    if (touchX.current == null) return;
-    const dx = e.changedTouches[0].clientX - touchX.current;
-    touchX.current = null;
-    if (Math.abs(dx) < 40) return;
-    swiped.current = true;
-    if (dx < 0) next();
-    else prev();
+
+  const onPointerMove = (e) => {
+    const p = press.current;
+    if (!p) return;
+    if (!drag) {
+      if (Math.abs(e.clientX - p.x) < DRAG_SLOP) return;
+      // Only now does it count as a drag: capture the pointer so it can leave the book.
+      moved.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ leaf: p.leaf, dir: p.dir, p: 0 });
+    }
+    // Distance pulled, as a share of one page: forward means dragging left, back means dragging right.
+    const pulled = p.dir > 0 ? (p.x - e.clientX) / p.half : (e.clientX - p.x) / p.half;
+    setDrag((d) => (d ? { ...d, p: clamp01(pulled) } : d));
+  };
+
+  const release = (cancelled) => {
+    const p = press.current;
+    press.current = null;
+    if (!drag || !p) return;
+    const turnIt = !cancelled && drag.p > COMMIT_AT;
+    if (turnIt) settle(turned + drag.dir, drag.leaf);
+    setDrag(null);
   };
 
   if (count === 0) {
@@ -123,14 +154,16 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
         <div
           ref={shellRef}
           role="group"
-          aria-label={`${title}, ${count} ${count === 1 ? 'entry' : 'entries'}. Use the arrow keys or swipe to turn pages.`}
+          aria-label={`${title}, ${count} ${count === 1 ? 'entry' : 'entries'}. Click, drag or use the arrow keys to turn pages.`}
           tabIndex={0}
           onKeyDown={onKeyDown}
           onClick={onClick}
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={() => release(false)}
+          onPointerCancel={() => release(true)}
           className="relative aspect-[1.5/1] min-h-[400px] w-full max-h-[640px] cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-flamingo-400"
-          style={{ perspective: '2400px' }}
+          style={{ perspective: '2400px', touchAction: 'pan-y' }}
         >
           {/* Paper underneath the stack, with the page edges showing as thin layers. */}
           <div
@@ -151,15 +184,27 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
 
           {entries.map((entry, i) => {
             const flipped = i < turned;
+            const dragging = drag && drag.leaf === i;
+            // While dragged, the leaf follows the pointer; otherwise it rests flat or turned.
+            const angle = dragging
+              ? drag.dir > 0 ? -180 * drag.p : -180 + 180 * drag.p
+              : flipped ? -180 : 0;
+            // A page bent past flat catches less light: shade it as it turns through the middle.
+            const shade = dragging ? 0.35 * Math.abs(Math.sin((angle * Math.PI) / 180)) : 0;
+            const shading = dragging ? (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[rgb(60,35,25)]" style={{ opacity: shade }} />
+            ) : null;
             const mood = entry.mood ? getMood(entry.mood) : null;
             const paragraphs = entry.isLocked ? [] : toParagraphs(entry.content);
             return (
               <div
                 key={entry._id}
-                className="absolute inset-y-0 left-1/2 w-1/2 origin-left transition-transform ease-[cubic-bezier(.45,.05,.3,1)] motion-reduce:transition-none [transform-style:preserve-3d]"
+                className={`absolute inset-y-0 left-1/2 w-1/2 origin-left [transform-style:preserve-3d] ${
+                  dragging ? '' : 'transition-transform ease-[cubic-bezier(.45,.05,.3,1)] motion-reduce:transition-none'
+                }`}
                 style={{
-                  transitionDuration: `${TURN_MS}ms`,
-                  transform: flipped ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+                  transitionDuration: dragging ? '0ms' : `${TURN_MS}ms`,
+                  transform: `rotateY(${angle}deg)`,
                   // Leaves not yet turned stack with the first on top. Turned leaves
                   // stack above all of those, the latest on top, so a page in flight
                   // is never hidden behind the pages it passes over.
@@ -174,9 +219,10 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
                 >
                   <Gutter side="left" />
                   {sweep(i)}
+                  {shading}
                   <p className="font-serif text-xl" style={{ color: INK }}>{entry.title || 'Untitled entry'}</p>
                   {entry.imageUrl && !entry.isLocked && (
-                    <img src={entry.imageUrl} alt="" className="mt-3 max-h-[35%] w-full rounded-sm object-cover shadow-md" />
+                    <img src={entry.imageUrl} alt="" draggable={false} className="mt-3 max-h-[35%] w-full rounded-sm object-cover shadow-md" />
                   )}
                   <div className="mt-3 flex-1 space-y-2 overflow-hidden font-serif text-[15px] leading-[1.7]" style={{ color: INK }}>
                     {entry.isLocked ? (
@@ -197,6 +243,7 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
                 >
                   <Gutter side="right" />
                   {sweep(i)}
+                  {shading}
                   <div>
                     <p className="font-serif text-5xl" style={{ color: INK }}>{new Date(entry.date).getDate()}</p>
                     <p className="font-serif text-sm uppercase tracking-wide opacity-70" style={{ color: INK }}>
@@ -235,6 +282,7 @@ export default function FlipBook({ title, entries, emptyText = 'Nothing written 
           <ChevronRight size={18} />
         </button>
       </nav>
+      <p className="-mt-2 text-xs text-plum/60 dark:text-night-muted">Click a page, or press and drag it, to turn it.</p>
     </div>
   );
 }
